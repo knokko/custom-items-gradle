@@ -161,6 +161,10 @@ public class EditorShell {
 			showHome();
 			return;
 		}
+		if (component == LoadMenu.INSTANCE || component == CreateMenu.INSTANCE) {
+			showEntry(component);
+			return;
+		}
 		if (component instanceof DedicatedCollectionEdit<?, ?> collection) {
 			showCollection(collection);
 			return;
@@ -181,7 +185,19 @@ public class EditorShell {
 		legacyPanel.requestFocusInWindow();
 	}
 
-	private JComponent collectionView;
+	private JComponent collectionView, entryView;
+
+	private void showEntry(GuiComponent component) {
+		if (entryView != null) content.remove(entryView);
+		java.util.function.Consumer<String> error = text -> status.setMessage(text, Theme.DANGER);
+		entryView = component == LoadMenu.INSTANCE ? new LoadView(LoadMenu.INSTANCE, error) : new CreateView(CreateMenu.INSTANCE, error);
+		content.add(entryView, "entry");
+		cards.show(content, "entry");
+		content.revalidate();
+		((CardLayout) sidebarHolder.getLayout()).show(sidebarHolder, "home");
+		select(component == LoadMenu.INSTANCE ? navEdit : navCreate);
+		status.setMessage("Working", Theme.ACCENT);
+	}
 
 	private void showCollection(DedicatedCollectionEdit<?, ?> collection) {
 		if (collectionView != null) content.remove(collectionView);

@@ -26,6 +26,20 @@ public class CreateMenu extends GuiMenu {
 		return EditProps.BACKGROUND;
 	}
 	
+	/** Creates a new empty item set with the given name; returns an error message, or null on success */
+	public String create(String name) {
+		String error = testFileName(name + ".cisb");
+		if (error != null) return error;
+		ItemSet itemSet = new ItemSet(ItemSet.Side.EDITOR);
+		itemSet.createBackup = currentSet -> EditorFileManager.backUp(currentSet, name);
+		state.getWindow().setMainComponent(new EditMenu(itemSet, name));
+		return null;
+	}
+
+	public void cancel() {
+		state.getWindow().setMainComponent(MainMenu.INSTANCE);
+	}
+
 	@Override
 	public void init() {
 		super.init();
