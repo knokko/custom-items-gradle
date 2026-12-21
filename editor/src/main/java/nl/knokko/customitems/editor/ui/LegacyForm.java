@@ -35,11 +35,26 @@ public class LegacyForm extends FormPage {
 	/** The few fields that are enough to create an item; everything else is tucked away as advanced */
 	private static final java.util.Set<String> ESSENTIAL = java.util.Set.of("name", "display name", "internal item type", "texture");
 
+	/**
+	 * Settings that every item (or every tool) has. A setting that is not listed here belongs to the specific kind of
+	 * item that is edited (the block of a block item, the projectile of a gun...), so it is shown among the basics.
+	 */
+	private static final java.util.Set<String> COMMON = java.util.Set.of(
+			"alias", "lore", "attribute modifiers", "default enchantments", "item flags", "model", "on-hit player effects",
+			"on-hit target effects", "commands", "replace on right click", "held/equipped potion effects",
+			"nbt [1.12 to 1.20]", "attack range multiplier", "update automatically", "keep on death", "multi block break",
+			"special melee damage source [1.12 to 1.18]", "attack effects", "wiki visibility", "custom melee damage source",
+			"custom shoot damage source", "furnace burn time", "requires 2 hands", "is indestructible while dropped",
+			"allow enchanting", "allow anvil actions", "max uses", "repair item", "durability loss on attack",
+			"durability loss on block break", "ammo system", "requires permission");
+
 	private static final java.util.Map<String, String> HELP = java.util.Map.ofEntries(
 			java.util.Map.entry("name", "Internal name, unique in this item set. Used in commands, so avoid spaces."),
 			java.util.Map.entry("display name", "The name players see in game. Supports color codes like &a."),
 			java.util.Map.entry("internal item type", "The vanilla item this one is based on. It decides the basic behavior."),
 			java.util.Map.entry("texture", "The image shown for this item. Load textures in the Textures category."),
+			java.util.Map.entry("block", "The custom block that this item places when used."),
+			java.util.Map.entry("projectile", "The projectile that is launched when the item is used."),
 			java.util.Map.entry("alias", "Optional second name that can be used in commands."),
 			java.util.Map.entry("max uses", "How many times the item can be used before it breaks. -1 makes it unbreakable."),
 			java.util.Map.entry("repair item", "The item that repairs this one in an anvil."),
@@ -429,7 +444,9 @@ public class LegacyForm extends FormPage {
 					List<GuiMenu.SubComponent> group = companions(segment, i);
 					i += group.size() - 1;
 					JPanel row = labeledRow(label, group);
-					if (guided && ESSENTIAL.contains(key)) { basics.add(row); basicsCount++; }
+					boolean typeSpecific = guided && !ESSENTIAL.contains(key) && !COMMON.contains(key)
+							&& !(c instanceof IntEditField || c instanceof FloatEditField);
+					if (guided && (ESSENTIAL.contains(key) || typeSpecific)) { basics.add(row); basicsCount++; }
 					else if (c instanceof IntEditField || c instanceof FloatEditField) { numbers.add(row); numberCount++; }
 					else { properties.add(row); propertyCount++; }
 				} else {
