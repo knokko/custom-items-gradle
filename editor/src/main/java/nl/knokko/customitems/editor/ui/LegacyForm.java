@@ -292,7 +292,9 @@ public class LegacyForm extends FormPage {
 					toggle.add(checkBox(box, label.replaceAll(":\\s*$", "")));
 					body.add(toggle);
 				} else if (label != null) {
-					body.add(labeledRow(label, sub));
+					List<GuiMenu.SubComponent> group = companions(segment, j);
+					j += group.size() - 1;
+					body.add(labeledRow(label, group));
 				} else {
 					buttons.add(widget(sub));
 				}
@@ -320,8 +322,20 @@ public class LegacyForm extends FormPage {
 		return note;
 	}
 
-	/** A row with the (explained) name of a setting on the left and its control on the right */
-	private JPanel labeledRow(String label, GuiMenu.SubComponent sub) {
+	/** The controls that directly follow a control without a label of their own belong to the same setting */
+	private static List<GuiMenu.SubComponent> companions(List<GuiMenu.SubComponent> segment, int index) {
+		List<GuiMenu.SubComponent> group = new ArrayList<>();
+		group.add(segment.get(index));
+		for (int k = index + 1; k < segment.size(); k++) {
+			GuiComponent next = inner(segment.get(k));
+			if (isLabel(next) || next instanceof CheckboxComponent) break;
+			group.add(segment.get(k));
+		}
+		return group;
+	}
+
+	/** A row with the (explained) name of a setting on the left and its control(s) on the right */
+	private JPanel labeledRow(String label, List<GuiMenu.SubComponent> subs) {
 		JPanel row = new JPanel(new BorderLayout(Theme.SPACE_LG, 0));
 		row.setOpaque(false);
 		row.setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
@@ -331,12 +345,15 @@ public class LegacyForm extends FormPage {
 		JLabel name = new JLabel("<html><body style='width:230px'><span style='color:#E4E6EA'>" + text + "</span>"
 				+ (help == null ? "" : "<br><span style='font-size:10px;color:#8A90A6'>" + help + "</span>") + "</body></html>");
 		name.setFont(Theme.body(13f));
-		JPanel holder = new JPanel(new GridBagLayout());
+		JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, Theme.SPACE_SM, 0));
+		controls.setOpaque(false);
+		for (GuiMenu.SubComponent sub : subs) controls.add(widget(sub));
+		JPanel holder = new JPanel(new GridBagLayout()); // centers the controls vertically
 		holder.setOpaque(false);
 		GridBagConstraints west = new GridBagConstraints();
 		west.anchor = GridBagConstraints.WEST;
 		west.weightx = 1;
-		holder.add(widget(sub), west);
+		holder.add(controls, west);
 		row.add(name, BorderLayout.WEST);
 		row.add(holder, BorderLayout.CENTER);
 		return row;
@@ -403,30 +420,15 @@ public class LegacyForm extends FormPage {
 					toggles.add(checkBox(box, label.replaceAll(":\\s*$", "")));
 					toggleCount++;
 				} else if (label != null) {
-					JPanel row = new JPanel(new BorderLayout(Theme.SPACE_LG, 0));
-					row.setOpaque(false);
-					row.setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
 					String key = label.replaceAll(":\\s*$", "").toLowerCase();
-					String text = label.replaceAll(":\\s*$", "").replace("&", "&amp;").replace("<", "&lt;");
-					String help = HELP.get(key);
-					JLabel name = new JLabel("<html><body style='width:230px'><span style='color:#E4E6EA'>" + text + "</span>"
-							+ (help == null ? "" : "<br><span style='font-size:10px;color:#8A90A6'>" + help + "</span>") + "</body></html>");
 					if (guided && ESSENTIAL.contains(key)) {
 						if (key.equals("display name") && c instanceof TextEditField f) displayField = f;
 						if (key.equals("name") && c instanceof TextEditField f) nameField = f;
 						if (key.equals("internal item type")) typeButton = c;
 					}
-					name.setFont(Theme.body(13f));
-					name.setForeground(Theme.TEXT_MUTED);
-					name.setVerticalAlignment(SwingConstants.CENTER);
-					JPanel holder = new JPanel(new GridBagLayout()); // centers the control vertically
-					holder.setOpaque(false);
-					GridBagConstraints west = new GridBagConstraints();
-					west.anchor = GridBagConstraints.WEST;
-					west.weightx = 1;
-					holder.add(widget(sub), west);
-					row.add(name, BorderLayout.WEST);
-					row.add(holder, BorderLayout.CENTER);
+					List<GuiMenu.SubComponent> group = companions(segment, i);
+					i += group.size() - 1;
+					JPanel row = labeledRow(label, group);
 					if (guided && ESSENTIAL.contains(key)) { basics.add(row); basicsCount++; }
 					else if (c instanceof IntEditField || c instanceof FloatEditField) { numbers.add(row); numberCount++; }
 					else { properties.add(row); propertyCount++; }
@@ -534,6 +536,21 @@ public class LegacyForm extends FormPage {
 	}
 
 	private JComponent widget(GuiMenu.SubComponent sub) {
+		JComponent widget = createWidget(sub);
+		// some controls only apply in certain cases (like the material of the type "Other"): follow their wrapper
+		if (sub.getComponent() instanceof WrapperComponent<?> wrapper) {
+			widget.setVisible(wrapper.isActive());
+			syncs.add(() -> {
+				if (widget.isVisible() != wrapper.isActive()) {
+					widget.setVisible(wrapper.isActive());
+					widget.getParent().revalidate();
+				}
+			});
+		}
+		return widget;
+	}
+
+	private JComponent createWidget(GuiMenu.SubComponent sub) {
 		GuiComponent c = inner(sub);
 		if (c instanceof TextEditField field) return textField(field, sub);
 		if (c instanceof CheckboxComponent box) return checkBox(box, "");
