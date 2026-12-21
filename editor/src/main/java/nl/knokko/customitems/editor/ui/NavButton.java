@@ -11,10 +11,12 @@ public class NavButton extends JComponent {
 	private final String label;
 	private final Hover hover;
 	private boolean selected, compact;
+	private Runnable action;
 
 	public NavButton(Icon icon, String label, Runnable action) {
 		this.icon = icon;
 		this.label = label;
+		this.action = action;
 		this.hover = new Hover(this);
 		setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		setFocusable(true);
@@ -22,17 +24,21 @@ public class NavButton extends JComponent {
 		setPreferredSize(new Dimension(Sidebar.WIDTH, 34));
 		setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
 		addMouseListener(new MouseAdapter() {
-			@Override public void mouseClicked(MouseEvent e) { if (action != null) action.run(); }
+			@Override public void mouseClicked(MouseEvent e) { if (NavButton.this.action != null) NavButton.this.action.run(); }
 		});
 		addKeyListener(new KeyAdapter() {
 			@Override public void keyPressed(KeyEvent e) {
-				if ((e.getKeyCode() == KeyEvent.VK_ENTER || e.getKeyCode() == KeyEvent.VK_SPACE) && action != null) action.run();
+				if ((e.getKeyCode() == KeyEvent.VK_ENTER || e.getKeyCode() == KeyEvent.VK_SPACE) && NavButton.this.action != null) NavButton.this.action.run();
 			}
 		});
 		addFocusListener(new FocusAdapter() {
 			@Override public void focusGained(FocusEvent e) { repaint(); }
 			@Override public void focusLost(FocusEvent e) { repaint(); }
 		});
+	}
+
+	public void setAction(Runnable action) {
+		this.action = action;
 	}
 
 	public void setSelected(boolean selected) {

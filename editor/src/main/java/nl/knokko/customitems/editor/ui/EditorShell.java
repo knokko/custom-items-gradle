@@ -28,7 +28,12 @@ public class EditorShell {
 	private final JFrame frame = new JFrame();
 	private final CardLayout cards = new CardLayout();
 	private final JPanel content = new JPanel(cards);
+	private final JPanel sidebarHolder = new JPanel(new CardLayout());
 	private final Sidebar sidebar = new Sidebar();
+	private Sidebar workspaceSidebar;
+	private boolean compactSidebar;
+	private EditMenu project;
+	private NavButton navOverview, navActive;
 	private final StatusBar status;
 	private final LegacyWindow legacy;
 	private final JPanel legacyPanel;
@@ -66,13 +71,16 @@ public class EditorShell {
 		sidebar.add(Box.createVerticalStrut(10));
 
 		JPanel root = new JPanel(new BorderLayout());
-		root.add(sidebar, BorderLayout.WEST);
+		sidebarHolder.add(sidebar, "home");
+		root.add(sidebarHolder, BorderLayout.WEST);
 		root.add(content, BorderLayout.CENTER);
 		root.add(status, BorderLayout.SOUTH);
 		frame.setContentPane(root);
 		root.addComponentListener(new java.awt.event.ComponentAdapter() {
 			@Override public void componentResized(java.awt.event.ComponentEvent e) {
-				sidebar.setCompact(root.getWidth() < 980);
+				compactSidebar = root.getWidth() < 980;
+				sidebar.setCompact(compactSidebar);
+				if (workspaceSidebar != null) workspaceSidebar.setCompact(compactSidebar);
 			}
 		});
 
@@ -113,7 +121,7 @@ public class EditorShell {
 
 	public void showHome() {
 		cards.show(content, "home");
-		sidebar.setVisible(true);
+		((CardLayout) sidebarHolder.getLayout()).show(sidebarHolder, "home");
 		select(navHome);
 		status.setMessage("Ready", Theme.SUCCESS);
 	}
@@ -124,23 +132,102 @@ public class EditorShell {
 	}
 
 	private void onLegacyScreen(GuiComponent component) {
+		if (component instanceof EditMenu menu) {
+			enterProject(menu);
+			cards.show(content, "workspace");
+			select(navOverview);
+			status.setMessage("Editing " + menu.getFileName(), Theme.ACCENT);
+			return;
+		}
+		boolean entryScreen = component == MainMenu.INSTANCE || component == CreateMenu.INSTANCE
+				|| component == LoadMenu.INSTANCE || component == CombineMenu.getInstance();
+		if (entryScreen) leaveProject();
 		if (component == MainMenu.INSTANCE) {
 			showHome();
 			return;
 		}
 		cards.show(content, "legacy");
-		// The old editing screens use the whole window, so the sidebar gets out of the way there
-		sidebar.setVisible(!(component instanceof EditMenu));
-		if (component == CreateMenu.INSTANCE) select(navCreate);
-		else if (component == LoadMenu.INSTANCE) select(navEdit);
-		else if (component == CombineMenu.getInstance()) select(navCombine);
-		else select(null);
-		status.setMessage(component instanceof EditMenu ? "Editing item set" : "Working", Theme.ACCENT);
+		if (project == null) {
+			((CardLayout) sidebarHolder.getLayout()).show(sidebarHolder, "home");
+			if (component == CreateMenu.INSTANCE) select(navCreate);
+			else if (component == LoadMenu.INSTANCE) select(navEdit);
+			else if (component == CombineMenu.getInstance()) select(navCombine);
+			else select(null);
+			status.setMessage("Working", Theme.ACCENT);
+		} else {
+			// a sub-screen of the open project: keep the workspace sidebar, with the entry that led here selected
+			select(navActive);
+			status.setMessage("Editing " + project.getFileName(), Theme.ACCENT);
+		}
 		legacyPanel.requestFocusInWindow();
+	}
+
+	private void leaveProject() {
+		project = null;
+		if (workspaceSidebar != null) sidebarHolder.remove(workspaceSidebar);
+		workspaceSidebar = null;
+		if (workspaceView != null) content.remove(workspaceView);
+		workspaceView = null;
+	}
+
+	private JComponent workspaceView;
+
+	/** Builds the sidebar and the overview for a newly opened project (or refreshes the counts) */
+	private void enterProject(EditMenu menu) {
+		if (workspaceView != null) content.remove(workspaceView);
+		if (project != menu) {
+			if (workspaceSidebar != null) sidebarHolder.remove(workspaceSidebar);
+			project = menu;
+			workspaceSidebar = buildWorkspaceSidebar(menu);
+			sidebarHolder.add(workspaceSidebar, "workspace");
+		}
+		workspaceView = new WorkspaceView(menu.getFileName(), Workspace.categories(menu), () -> saveProject(), menu::openExport);
+		content.add(workspaceView, "workspace");
+		((CardLayout) sidebarHolder.getLayout()).show(sidebarHolder, "workspace");
+		content.revalidate();
+	}
+
+	private Sidebar buildWorkspaceSidebar(EditMenu menu) {
+		Sidebar bar = new Sidebar();
+		bar.setCompact(compactSidebar);
+		bar.addCaption(menu.getFileName());
+		navOverview = bar.addItem(Icon.HOME, "Overview", () -> { navActive = navOverview; legacy.setMainComponent(menu); });
+		bar.addSection("Content");
+		for (Workspace.Category c : Workspace.categories(menu)) {
+			NavButton[] self = new NavButton[1];
+			self[0] = bar.addItem(c.icon(), c.label(), () -> { navActive = self[0]; c.open().run(); });
+		}
+		bar.addSection("Project");
+		bar.addItem(Icon.SAVE, "Save", this::saveProject);
+		NavButton export = bar.addItem(Icon.EXPORT, "Export...", null);
+		export.setAction(() -> { navActive = export; menu.openExport(); });
+		NavButton wiki = bar.addItem(Icon.LINK, "Generate wiki", null);
+		wiki.setAction(() -> {
+			navActive = wiki;
+			String error = menu.generateWiki();
+			if (error != null) status.setMessage(error, Theme.DANGER);
+		});
+		bar.addFiller();
+		bar.addItem(Icon.CHECK, "Save and close", () -> {
+			String error = menu.save();
+			if (error == null) menu.close(); else status.setMessage(error, Theme.DANGER);
+		});
+		bar.addItem(Icon.EXIT, "Close without saving", menu::close);
+		bar.add(Box.createVerticalStrut(10));
+		navActive = navOverview;
+		return bar;
+	}
+
+	private void saveProject() {
+		if (project == null) return;
+		String error = project.save();
+		if (error == null) status.setMessage("Saved " + project.getFileName(), Theme.SUCCESS);
+		else status.setMessage("Save failed: " + error, Theme.DANGER);
 	}
 
 	private void select(NavButton selected) {
 		for (NavButton b : new NavButton[] {navHome, navCreate, navEdit, navCombine}) b.setSelected(b == selected);
+		if (workspaceSidebar != null) workspaceSidebar.selectOnly(selected);
 	}
 
 	private void onCloseRequested() {

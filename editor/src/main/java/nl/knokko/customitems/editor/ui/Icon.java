@@ -7,7 +7,7 @@ import java.awt.geom.*;
  * Crisp vector icons drawn with Java2D on a 24x24 grid (no emojis, no bitmaps), so they stay sharp at any scale.
  */
 public enum Icon {
-	ITEM, SWORD, PICKAXE, SHIELD, BLOCK, RECIPE, TEXTURE, SETTINGS, SEARCH, PLUS, FOLDER, EXPORT, CHECK, HOME, MERGE, LINK, EXIT;
+	ITEM, SWORD, PICKAXE, SHIELD, BLOCK, RECIPE, TEXTURE, SETTINGS, SEARCH, PLUS, FOLDER, EXPORT, CHECK, HOME, MERGE, LINK, EXIT, SAVE, CONTAINER, PROJECTILE, DROP, SOUND, WORLD, PACK;
 
 	public void paint(Graphics2D g, float x, float y, float size, Color color) {
 		Graphics2D g2 = (Graphics2D) g.create();
@@ -122,6 +122,56 @@ public enum Icon {
 				g2.draw(new Line2D.Float(10, 12, 20, 12));
 				Path2D q = new Path2D.Float();
 				q.moveTo(16, 8); q.lineTo(20, 12); q.lineTo(16, 16);
+				g2.draw(q);
+			}
+			case SAVE -> {
+				Path2D p = new Path2D.Float();
+				p.moveTo(5, 4); p.lineTo(16, 4); p.lineTo(20, 8); p.lineTo(20, 20); p.lineTo(5, 20); p.closePath();
+				g2.draw(p);
+				g2.draw(new Rectangle2D.Float(8, 4, 7, 5));
+				g2.draw(new Rectangle2D.Float(8, 13, 8, 7));
+			}
+			case CONTAINER -> {
+				g2.draw(new RoundRectangle2D.Float(3, 8, 18, 12, 2, 2));
+				g2.draw(new Line2D.Float(3, 12, 21, 12));
+				g2.draw(new Line2D.Float(10, 12, 14, 12));
+				g2.draw(new Line2D.Float(5, 8, 7, 4));
+				g2.draw(new Line2D.Float(7, 4, 17, 4));
+				g2.draw(new Line2D.Float(17, 4, 19, 8));
+			}
+			case PROJECTILE -> {
+				g2.draw(new Line2D.Float(4, 20, 18, 6));
+				Path2D p = new Path2D.Float();
+				p.moveTo(11, 5); p.lineTo(19, 5); p.lineTo(19, 13);
+				g2.draw(p);
+				g2.draw(new Line2D.Float(4, 20, 3, 15));
+				g2.draw(new Line2D.Float(4, 20, 9, 21));
+			}
+			case DROP -> {
+				g2.draw(new Line2D.Float(12, 4, 12, 15));
+				Path2D p = new Path2D.Float();
+				p.moveTo(7, 10); p.lineTo(12, 15); p.lineTo(17, 10);
+				g2.draw(p);
+				g2.draw(new Line2D.Float(5, 20, 19, 20));
+			}
+			case SOUND -> {
+				Path2D p = new Path2D.Float();
+				p.moveTo(4, 9); p.lineTo(8, 9); p.lineTo(13, 5); p.lineTo(13, 19); p.lineTo(8, 15); p.lineTo(4, 15); p.closePath();
+				g2.draw(p);
+				g2.draw(new Arc2D.Float(10, 8, 8, 8, -50, 100, Arc2D.OPEN));
+				g2.draw(new Arc2D.Float(7, 4, 16, 16, -50, 100, Arc2D.OPEN));
+			}
+			case WORLD -> {
+				g2.draw(new Ellipse2D.Float(3, 3, 18, 18));
+				g2.draw(new Ellipse2D.Float(8, 3, 8, 18));
+				g2.draw(new Line2D.Float(3, 12, 21, 12));
+			}
+			case PACK -> {
+				Path2D p = new Path2D.Float();
+				p.moveTo(12, 4); p.lineTo(21, 9); p.lineTo(12, 14); p.lineTo(3, 9); p.closePath();
+				g2.draw(p);
+				Path2D q = new Path2D.Float();
+				q.moveTo(3, 13); q.lineTo(12, 18); q.lineTo(21, 13);
 				g2.draw(q);
 			}
 			case CHECK -> {

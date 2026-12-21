@@ -50,6 +50,19 @@ public class Sidebar extends JPanel {
 		return p;
 	}
 
+	/** A non-uppercased muted line, for instance the name of the open project */
+	public void addCaption(String text) {
+		JLabel l = new JLabel(text);
+		l.setFont(Theme.bodyBold(12f));
+		l.setForeground(Theme.TEXT_MUTED);
+		l.setBorder(BorderFactory.createEmptyBorder(8, 20, 4, 8));
+		l.setAlignmentX(Component.LEFT_ALIGNMENT);
+		l.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+		l.setToolTipText(text);
+		sections.add(l);
+		add(l);
+	}
+
 	public void addSection(String title) {
 		JLabel l = new JLabel(title.toUpperCase());
 		l.setFont(Theme.bodyBold(10.5f));
@@ -67,6 +80,11 @@ public class Sidebar extends JPanel {
 		items.add(b);
 		add(b);
 		return b;
+	}
+
+	/** Marks the given entry (or none, when null) as the selected one of this sidebar */
+	public void selectOnly(NavButton selected) {
+		for (NavButton b : items) b.setSelected(b == selected);
 	}
 
 	public void addFiller() {
