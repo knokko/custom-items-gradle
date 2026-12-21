@@ -43,4 +43,9 @@ public class DynamicTextButton extends DynamicTextComponent {
 	public void click(float x, float y, int button) {
 		clickAction.run();
 	}
+
+	/** Performs the action of this button, like clicking it would do */
+	public void trigger() {
+		clickAction.run();
+	}
 }

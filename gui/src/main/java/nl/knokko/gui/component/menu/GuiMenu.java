@@ -323,6 +323,13 @@ implements TextShowingComponent, ImageShowingComponent, CheckableComponent, Edit
 		return true;
 	}
 	
+	/** The components that were added to this menu, in the order in which they were added */
+	public List<GuiComponent> getChildComponents() {
+		List<GuiComponent> children = new ArrayList<>(components.size());
+		for (SubComponent sub : components) children.add(sub.component);
+		return children;
+	}
+
 	public void addComponent(SubComponent component){
 		components.add(component);
 		if(directRefresh)

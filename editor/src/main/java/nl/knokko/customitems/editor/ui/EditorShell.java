@@ -2,6 +2,7 @@ package nl.knokko.customitems.editor.ui;
 
 import nl.knokko.customitems.editor.menu.commandhelp.CommandBlockHelpOverview;
 import nl.knokko.customitems.editor.menu.edit.EditMenu;
+import nl.knokko.customitems.editor.menu.edit.collection.DedicatedCollectionEdit;
 import nl.knokko.customitems.editor.menu.main.CombineMenu;
 import nl.knokko.customitems.editor.menu.main.CreateMenu;
 import nl.knokko.customitems.editor.menu.main.LoadMenu;
@@ -146,6 +147,10 @@ public class EditorShell {
 			showHome();
 			return;
 		}
+		if (component instanceof DedicatedCollectionEdit<?, ?> collection) {
+			showCollection(collection);
+			return;
+		}
 		cards.show(content, "legacy");
 		if (project == null) {
 			((CardLayout) sidebarHolder.getLayout()).show(sidebarHolder, "home");
@@ -160,6 +165,27 @@ public class EditorShell {
 			status.setMessage("Editing " + project.getFileName(), Theme.ACCENT);
 		}
 		legacyPanel.requestFocusInWindow();
+	}
+
+	private JComponent collectionView;
+
+	private void showCollection(DedicatedCollectionEdit<?, ?> collection) {
+		if (collectionView != null) content.remove(collectionView);
+		collectionView = new CollectionView(titleOf(collection), collection, error -> status.setMessage(error, Theme.DANGER));
+		content.add(collectionView, "collection");
+		cards.show(content, "collection");
+		content.revalidate();
+		select(navActive);
+		status.setMessage(project != null ? "Editing " + project.getFileName() : "Working", Theme.ACCENT);
+		if (!collection.lastError().isEmpty()) status.setMessage(collection.lastError(), Theme.DANGER);
+	}
+
+	/** "MobDropCollectionEdit" becomes "Mob Drops" */
+	private static String titleOf(Object screen) {
+		String name = screen.getClass().getSimpleName().replace("CollectionEdit", "").replace("Dedicated", "");
+		if (name.isEmpty()) name = "Collection";
+		String spaced = name.replaceAll("([a-z])([A-Z])", "$1 $2");
+		return spaced.endsWith("s") ? spaced : spaced + "s";
 	}
 
 	private void leaveProject() {
@@ -189,7 +215,6 @@ public class EditorShell {
 
 	private Sidebar buildWorkspaceSidebar(EditMenu menu) {
 		Sidebar bar = new Sidebar();
-		bar.setCompact(compactSidebar);
 		bar.addCaption(menu.getFileName());
 		navOverview = bar.addItem(Icon.HOME, "Overview", () -> { navActive = navOverview; legacy.setMainComponent(menu); });
 		bar.addSection("Content");
@@ -215,6 +240,7 @@ public class EditorShell {
 		bar.addItem(Icon.EXIT, "Close without saving", menu::close);
 		bar.add(Box.createVerticalStrut(10));
 		navActive = navOverview;
+		bar.setCompact(compactSidebar); // after adding the entries, so that they all adapt
 		return bar;
 	}
 

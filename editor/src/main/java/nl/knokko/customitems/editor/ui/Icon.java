@@ -7,7 +7,7 @@ import java.awt.geom.*;
  * Crisp vector icons drawn with Java2D on a 24x24 grid (no emojis, no bitmaps), so they stay sharp at any scale.
  */
 public enum Icon {
-	ITEM, SWORD, PICKAXE, SHIELD, BLOCK, RECIPE, TEXTURE, SETTINGS, SEARCH, PLUS, FOLDER, EXPORT, CHECK, HOME, MERGE, LINK, EXIT, SAVE, CONTAINER, PROJECTILE, DROP, SOUND, WORLD, PACK;
+	ITEM, SWORD, PICKAXE, SHIELD, BLOCK, RECIPE, TEXTURE, SETTINGS, SEARCH, PLUS, FOLDER, EXPORT, CHECK, HOME, MERGE, LINK, EXIT, SAVE, CONTAINER, PROJECTILE, DROP, SOUND, WORLD, PACK, EDIT, COPY, TRASH, BACK, HELP;
 
 	public void paint(Graphics2D g, float x, float y, float size, Color color) {
 		Graphics2D g2 = (Graphics2D) g.create();
@@ -173,6 +173,40 @@ public enum Icon {
 				Path2D q = new Path2D.Float();
 				q.moveTo(3, 13); q.lineTo(12, 18); q.lineTo(21, 13);
 				g2.draw(q);
+			}
+			case EDIT -> {
+				Path2D p = new Path2D.Float();
+				p.moveTo(4, 20); p.lineTo(5, 15); p.lineTo(16, 4); p.lineTo(20, 8); p.lineTo(9, 19); p.closePath();
+				g2.draw(p);
+				g2.draw(new Line2D.Float(13, 7, 17, 11));
+			}
+			case COPY -> {
+				g2.draw(new RoundRectangle2D.Float(9, 9, 11, 11, 2, 2));
+				Path2D p = new Path2D.Float();
+				p.moveTo(15, 9); p.lineTo(15, 5); p.lineTo(5, 5); p.lineTo(5, 15); p.lineTo(9, 15);
+				g2.draw(p);
+			}
+			case TRASH -> {
+				g2.draw(new Line2D.Float(4, 7, 20, 7));
+				Path2D p = new Path2D.Float();
+				p.moveTo(6, 7); p.lineTo(7, 20); p.lineTo(17, 20); p.lineTo(18, 7);
+				g2.draw(p);
+				Path2D q = new Path2D.Float();
+				q.moveTo(9, 7); q.lineTo(9, 4); q.lineTo(15, 4); q.lineTo(15, 7);
+				g2.draw(q);
+			}
+			case BACK -> {
+				g2.draw(new Line2D.Float(19, 12, 5, 12));
+				Path2D p = new Path2D.Float();
+				p.moveTo(11, 6); p.lineTo(5, 12); p.lineTo(11, 18);
+				g2.draw(p);
+			}
+			case HELP -> {
+				g2.draw(new Ellipse2D.Float(3, 3, 18, 18));
+				Path2D p = new Path2D.Float();
+				p.moveTo(9, 9.5f); p.curveTo(9, 6.5f, 15, 6.5f, 15, 9.5f); p.curveTo(15, 12, 12, 12, 12, 14.5f);
+				g2.draw(p);
+				g2.fill(new Ellipse2D.Float(11, 16.5f, 2, 2));
 			}
 			case CHECK -> {
 				Path2D p = new Path2D.Float();
