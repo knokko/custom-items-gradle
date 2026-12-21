@@ -27,8 +27,8 @@ public class EditorShell {
 	private static final String TUTORIAL = "https://knokko.github.io/custom%20items/tutorials/basic%20tools.html";
 
 	private final JFrame frame = new JFrame();
-	private final CardLayout cards = new CardLayout();
-	private final JPanel content = new JPanel(cards);
+	private final FadePanel content = new FadePanel();
+	private final Toast toast = new Toast();
 	private final JPanel sidebarHolder = new JPanel(new CardLayout());
 	private final Sidebar sidebar = new Sidebar();
 	private Sidebar workspaceSidebar;
@@ -53,7 +53,7 @@ public class EditorShell {
 				() -> openWebpage(DISCORD),
 				() -> {
 					CommandBlockHelpOverview.setClipboard(DISCORD);
-					status.setMessage("Discord invite link copied to the clipboard", Theme.ACCENT);
+					notify("Discord invite link copied to the clipboard", Theme.ACCENT);
 				},
 				() -> openWebpage(TUTORIAL)
 		), "home");
@@ -87,6 +87,7 @@ public class EditorShell {
 		});
 
 		frame.getLayeredPane().add(palette, JLayeredPane.POPUP_LAYER);
+		frame.getLayeredPane().add(toast, JLayeredPane.POPUP_LAYER);
 		frame.getLayeredPane().addComponentListener(new java.awt.event.ComponentAdapter() {
 			@Override public void componentResized(java.awt.event.ComponentEvent e) {
 				palette.setBounds(0, 0, frame.getLayeredPane().getWidth(), frame.getLayeredPane().getHeight());
@@ -135,7 +136,7 @@ public class EditorShell {
 	}
 
 	public void showHome() {
-		cards.show(content, "home");
+		content.show("home");
 		((CardLayout) sidebarHolder.getLayout()).show(sidebarHolder, "home");
 		select(navHome);
 		status.setMessage("Ready", Theme.SUCCESS);
@@ -149,7 +150,7 @@ public class EditorShell {
 	private void onLegacyScreen(GuiComponent component) {
 		if (component instanceof EditMenu menu) {
 			enterProject(menu);
-			cards.show(content, "workspace");
+			content.show("workspace");
 			select(navOverview);
 			status.setMessage("Editing " + menu.getFileName(), Theme.ACCENT);
 			return;
@@ -169,7 +170,7 @@ public class EditorShell {
 			showCollection(collection);
 			return;
 		}
-		cards.show(content, "legacy");
+		content.show("legacy");
 		if (project == null) {
 			((CardLayout) sidebarHolder.getLayout()).show(sidebarHolder, "home");
 			if (component == CreateMenu.INSTANCE) select(navCreate);
@@ -189,10 +190,10 @@ public class EditorShell {
 
 	private void showEntry(GuiComponent component) {
 		if (entryView != null) content.remove(entryView);
-		java.util.function.Consumer<String> error = text -> status.setMessage(text, Theme.DANGER);
+		java.util.function.Consumer<String> error = text -> notify(text, Theme.DANGER);
 		entryView = component == LoadMenu.INSTANCE ? new LoadView(LoadMenu.INSTANCE, error) : new CreateView(CreateMenu.INSTANCE, error);
 		content.add(entryView, "entry");
-		cards.show(content, "entry");
+		content.show("entry");
 		content.revalidate();
 		((CardLayout) sidebarHolder.getLayout()).show(sidebarHolder, "home");
 		select(component == LoadMenu.INSTANCE ? navEdit : navCreate);
@@ -201,9 +202,9 @@ public class EditorShell {
 
 	private void showCollection(DedicatedCollectionEdit<?, ?> collection) {
 		if (collectionView != null) content.remove(collectionView);
-		collectionView = new CollectionView(titleOf(collection), collection, error -> status.setMessage(error, Theme.DANGER));
+		collectionView = new CollectionView(titleOf(collection), collection, error -> notify(error, Theme.DANGER));
 		content.add(collectionView, "collection");
-		cards.show(content, "collection");
+		content.show("collection");
 		content.revalidate();
 		select(navActive);
 		status.setMessage(project != null ? "Editing " + project.getFileName() : "Working", Theme.ACCENT);
@@ -303,11 +304,18 @@ public class EditorShell {
 		palette.open(commands);
 	}
 
+	/** Shows feedback in the status bar and as a toast */
+	private void notify(String message, Color color) {
+		status.setMessage(message, color);
+		toast.show(message, color);
+		toast.place(frame.getLayeredPane().getWidth(), frame.getLayeredPane().getHeight());
+	}
+
 	private void saveProject() {
 		if (project == null) return;
 		String error = project.save();
-		if (error == null) status.setMessage("Saved " + project.getFileName(), Theme.SUCCESS);
-		else status.setMessage("Save failed: " + error, Theme.DANGER);
+		if (error == null) notify("Saved " + project.getFileName(), Theme.SUCCESS);
+		else notify("Save failed: " + error, Theme.DANGER);
 	}
 
 	private void select(NavButton selected) {
