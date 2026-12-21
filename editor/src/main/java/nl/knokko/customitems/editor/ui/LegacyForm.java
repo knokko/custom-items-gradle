@@ -4,7 +4,15 @@ import nl.knokko.gui.component.GuiComponent;
 import nl.knokko.gui.component.WrapperComponent;
 import nl.knokko.gui.component.image.CheckboxComponent;
 import nl.knokko.gui.component.menu.GuiMenu;
+import nl.knokko.gui.component.image.ImageButton;
+import nl.knokko.gui.component.image.SimpleImageComponent;
+import nl.knokko.gui.component.simple.ConditionalColorComponent;
+import nl.knokko.gui.component.simple.MouseColorComponent;
+import nl.knokko.gui.component.simple.SimpleColorComponent;
 import nl.knokko.gui.component.text.ConditionalTextButton;
+import nl.knokko.gui.component.text.ConditionalTextComponent;
+import nl.knokko.gui.component.text.FloatEditField;
+import nl.knokko.gui.component.text.IntEditField;
 import nl.knokko.gui.component.text.TextButton;
 import nl.knokko.gui.component.text.TextComponent;
 import nl.knokko.gui.component.text.TextEditField;
@@ -24,8 +32,28 @@ import java.util.List;
  */
 public class LegacyForm extends FormPage {
 
+	/** The few fields that are enough to create an item; everything else is tucked away as advanced */
+	private static final java.util.Set<String> ESSENTIAL = java.util.Set.of("name", "display name", "internal item type", "texture");
+
+	private static final java.util.Map<String, String> HELP = java.util.Map.ofEntries(
+			java.util.Map.entry("name", "Internal name, unique in this item set. Used in commands, so avoid spaces."),
+			java.util.Map.entry("display name", "The name players see in game. Supports color codes like &a."),
+			java.util.Map.entry("internal item type", "The vanilla item this one is based on. It decides the basic behavior."),
+			java.util.Map.entry("texture", "The image shown for this item. Load textures in the Textures category."),
+			java.util.Map.entry("alias", "Optional second name that can be used in commands."),
+			java.util.Map.entry("max uses", "How many times the item can be used before it breaks. -1 makes it unbreakable."),
+			java.util.Map.entry("repair item", "The item that repairs this one in an anvil."),
+			java.util.Map.entry("update automatically", "Replaces old copies in inventories when you change this item."),
+			java.util.Map.entry("keep on death", "The owner keeps the item when they die."),
+			java.util.Map.entry("requires 2 hands", "Cannot be used while the other hand holds something."),
+			java.util.Map.entry("wiki visibility", "Whether the item appears in the generated wiki."),
+			java.util.Map.entry("furnace burn time", "Ticks this item burns as fuel in a furnace. 0 means it is no fuel."),
+			java.util.Map.entry("attack range multiplier", "Scales how far the item can hit. 1 is the normal range.")
+	);
+
 	private final GuiMenu menu;
 	private final JPanel rows = new Rows();
+	private int selectedTab;
 	private final List<Runnable> syncs = new ArrayList<>();
 	private List<GuiComponent> shownComponents = List.of();
 	private final Timer timer = new Timer(120, e -> refresh());
@@ -39,7 +67,11 @@ public class LegacyForm extends FormPage {
 
 	private static List<GuiComponent> innerComponents(GuiMenu menu) {
 		List<GuiComponent> list = new ArrayList<>();
-		for (GuiMenu.SubComponent sub : menu.getComponents()) list.add(inner(sub));
+		for (GuiMenu.SubComponent sub : menu.getComponents()) {
+			GuiComponent c = inner(sub);
+			list.add(c);
+			if (c instanceof GuiMenu nested) list.addAll(innerComponents(nested));
+		}
 		return list;
 	}
 
@@ -48,7 +80,12 @@ public class LegacyForm extends FormPage {
 		if (menu.getComponents().isEmpty()) return false;
 		for (GuiMenu.SubComponent sub : menu.getComponents()) {
 			GuiComponent c = inner(sub);
-			if (!(c instanceof DynamicTextComponent || c instanceof TextComponent || c instanceof CheckboxComponent)) return false;
+			if (c instanceof GuiMenu nested) {
+				if (!nested.getComponents().isEmpty() && !supports(nested)) return false;
+				continue;
+			}
+			if (!(c instanceof DynamicTextComponent || c instanceof TextComponent || c instanceof CheckboxComponent
+					|| c instanceof SimpleImageComponent || isDecoration(c))) return false;
 		}
 		return true;
 	}
@@ -70,8 +107,14 @@ public class LegacyForm extends FormPage {
 		return t.equals("?") || t.equals("back") || t.equals("cancel") || isMainAction(t);
 	}
 
+	/** Plain colored areas of the old layout (backgrounds, separators): the native form has no use for them */
+	private static boolean isDecoration(GuiComponent c) {
+		return c instanceof SimpleColorComponent || c instanceof ConditionalColorComponent || c instanceof MouseColorComponent;
+	}
+
 	private static boolean isLabel(GuiComponent c) {
-		return !isButton(c) && !(c instanceof TextEditField) && !(c instanceof CheckboxComponent);
+		return (c instanceof DynamicTextComponent || c instanceof TextComponent)
+				&& !isButton(c) && !(c instanceof TextEditField);
 	}
 
 	private static boolean isMainAction(String lowerText) {
@@ -128,11 +171,35 @@ public class LegacyForm extends FormPage {
 		shownComponents = innerComponents(menu);
 
 		List<GuiMenu.SubComponent> subs = new ArrayList<>(menu.getComponents());
-		subs.removeIf(sub -> isHeaderButton(inner(sub)));
-		if (subs.size() >= 4 && subs.stream().allMatch(sub -> isButton(inner(sub)))) {
-			buildChoiceGrid(subs);
+		subs.removeIf(sub -> isHeaderButton(inner(sub)) || isDecoration(inner(sub)));
+		List<GuiMenu.SubComponent> direct = new ArrayList<>();
+		List<GuiMenu> nested = new ArrayList<>();
+		for (GuiMenu.SubComponent sub : subs) {
+			if (inner(sub) instanceof GuiMenu inside) nested.add(inside); else direct.add(sub);
+		}
+		if (nested.isEmpty() && direct.size() >= 4 && direct.stream().allMatch(sub -> isButton(inner(sub)))) {
+			buildChoiceGrid(direct);
 			return;
 		}
+		// menus nested inside this one (settings groups, for instance) are laid out after the direct components
+		List<List<GuiMenu.SubComponent>> segments = segmentsOf(direct);
+		for (GuiMenu inside : nested) collectNested(inside, segments);
+		buildSections(segments);
+	}
+
+	private static void collectNested(GuiMenu menu, List<List<GuiMenu.SubComponent>> out) {
+		List<GuiMenu.SubComponent> direct = new ArrayList<>();
+		List<GuiMenu> deeper = new ArrayList<>();
+		for (GuiMenu.SubComponent sub : menu.getComponents()) {
+			if (isDecoration(inner(sub))) continue;
+			if (inner(sub) instanceof GuiMenu inside) deeper.add(inside); else direct.add(sub);
+		}
+		out.addAll(segmentsOf(direct));
+		for (GuiMenu inside : deeper) collectNested(inside, out);
+	}
+
+	/** Splits the components of an old layout in horizontal segments of related components, in reading order */
+	private static List<List<GuiMenu.SubComponent>> segmentsOf(List<GuiMenu.SubComponent> subs) {
 		subs.sort((a, b) -> Float.compare(b.getMinY() + b.getMaxY(), a.getMinY() + a.getMaxY()));
 		List<List<GuiMenu.SubComponent>> lines = new ArrayList<>();
 		float lineMin = 0, lineMax = 0;
@@ -167,20 +234,44 @@ public class LegacyForm extends FormPage {
 		}
 		List<List<GuiMenu.SubComponent>> segments = new ArrayList<>();
 		columns.forEach(segments::addAll);
-		buildSections(segments);
+		return segments;
 	}
 
 	/** Groups the controls in sections: properties (label + control), tiles for sub screens, and plain actions */
 	private void buildSections(List<List<GuiMenu.SubComponent>> segments) {
-		JPanel properties = new Rows(), actions = new Rows();
+		JPanel properties = new Rows(), numbers = new Rows(), actions = new Rows();
+		JPanel toggles = new JPanel(new WrapLayout(FlowLayout.LEFT, 32, 4));
+		toggles.setOpaque(false);
+		int numberCount = 0, toggleCount = 0;
 		ResponsiveGrid tiles = new ResponsiveGrid();
 		List<String> notes = new ArrayList<>();
 		int propertyCount = 0, actionCount = 0;
 		JPanel actionRow = new JPanel(new WrapLayout(FlowLayout.LEFT, Theme.SPACE_SM, 0));
 		actionRow.setOpaque(false);
 
+		// an item editor offers the essential fields first; the rest becomes "advanced"
+		java.util.Set<String> found = new java.util.HashSet<>();
 		for (List<GuiMenu.SubComponent> segment : segments) {
-			String pendingLabel = null;
+			for (GuiMenu.SubComponent sub : segment) {
+				if (isLabel(inner(sub))) {
+					String key = textOf(inner(sub)).replaceAll(":\\s*$", "").toLowerCase();
+					if (ESSENTIAL.contains(key)) found.add(key);
+				}
+			}
+		}
+		boolean guided = found.size() >= 3;
+		JPanel basics = new Rows();
+		int basicsCount = 0;
+		TextEditField displayField = null, nameField = null;
+		GuiComponent typeButton = null;
+
+		String pendingLabel = null;
+		for (List<GuiMenu.SubComponent> segment : segments) {
+			// a lone label at the end of a segment belongs to the control that starts the next one (label above field)
+			if (pendingLabel != null && !(segment.size() > 0 && !isLabel(inner(segment.get(0))))) {
+				notes.add(pendingLabel);
+				pendingLabel = null;
+			}
 			for (int i = 0; i < segment.size(); i++) {
 				GuiMenu.SubComponent sub = segment.get(i);
 				GuiComponent c = inner(sub);
@@ -198,13 +289,27 @@ public class LegacyForm extends FormPage {
 				if (isButton(c) && textOf(c).endsWith("...") && !textOf(c).equals("Load texture...")) {
 					String title = label != null ? label.replaceAll(":\\s*$", "") : textOf(c).replaceAll("\\.\\.\\.$", "");
 					tiles.add(new Card(title, "Edit...", () -> c.click(0.5f, 0.5f, MouseCode.BUTTON_LEFT)));
+				} else if (label != null && c instanceof CheckboxComponent box) {
+					// a toggle: its full text sits next to the check box
+					toggles.add(checkBox(box, label.replaceAll(":\\s*$", "")));
+					toggleCount++;
 				} else if (label != null) {
-					JPanel row = new JPanel(new BorderLayout(Theme.SPACE, 0));
+					JPanel row = new JPanel(new BorderLayout(Theme.SPACE_LG, 0));
 					row.setOpaque(false);
-					JLabel name = new JLabel(label.replaceAll(":\\s*$", ""));
+					row.setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
+					String key = label.replaceAll(":\\s*$", "").toLowerCase();
+					String text = label.replaceAll(":\\s*$", "").replace("&", "&amp;").replace("<", "&lt;");
+					String help = HELP.get(key);
+					JLabel name = new JLabel("<html><body style='width:230px'><span style='color:#E4E6EA'>" + text + "</span>"
+							+ (help == null ? "" : "<br><span style='font-size:10px;color:#8A90A6'>" + help + "</span>") + "</body></html>");
+					if (guided && ESSENTIAL.contains(key)) {
+						if (key.equals("display name") && c instanceof TextEditField f) displayField = f;
+						if (key.equals("name") && c instanceof TextEditField f) nameField = f;
+						if (key.equals("internal item type")) typeButton = c;
+					}
 					name.setFont(Theme.body(13f));
 					name.setForeground(Theme.TEXT_MUTED);
-					name.setPreferredSize(new Dimension(220, 34));
+					name.setVerticalAlignment(SwingConstants.CENTER);
 					JPanel holder = new JPanel(new GridBagLayout()); // centers the control vertically
 					holder.setOpaque(false);
 					GridBagConstraints west = new GridBagConstraints();
@@ -213,32 +318,92 @@ public class LegacyForm extends FormPage {
 					holder.add(widget(sub), west);
 					row.add(name, BorderLayout.WEST);
 					row.add(holder, BorderLayout.CENTER);
-					row.setPreferredSize(new Dimension(100, 38));
-					properties.add(row);
-					propertyCount++;
+					if (guided && ESSENTIAL.contains(key)) { basics.add(row); basicsCount++; }
+					else if (c instanceof IntEditField || c instanceof FloatEditField) { numbers.add(row); numberCount++; }
+					else { properties.add(row); propertyCount++; }
 				} else {
 					actionRow.add(widget(sub));
 					actionCount++;
 				}
 			}
-			if (pendingLabel != null) notes.add(pendingLabel);
 		}
+		if (pendingLabel != null) notes.add(pendingLabel);
 		if (actionCount > 0) actions.add(actionRow);
 
 		if (!notes.isEmpty()) {
-			JLabel note = new JLabel(String.join(" ", notes));
+			JTextArea note = new JTextArea(String.join(" ", notes));
+			note.setEditable(false);
+			note.setFocusable(false);
+			note.setOpaque(false);
+			note.setLineWrap(true);
+			note.setWrapStyleWord(true);
 			note.setFont(Theme.body(12f));
 			note.setForeground(Theme.TEXT_MUTED);
 			note.setBorder(BorderFactory.createEmptyBorder(0, 2, 4, 0));
 			rows.add(note);
 		}
-		if (propertyCount > 0) rows.add(new Section("General", properties));
+		List<String> names = new ArrayList<>();
+		List<JPanel> bodies = new ArrayList<>();
+		if (propertyCount > 0) { names.add("General (" + propertyCount + ")"); bodies.add(properties); }
+		if (numberCount > 0) { names.add("Values (" + numberCount + ")"); bodies.add(numbers); }
+		if (toggleCount > 0) {
+			JPanel holder = new Rows();
+			holder.add(toggles);
+			names.add("Options (" + toggleCount + ")");
+			bodies.add(holder);
+		}
 		if (tiles.getComponentCount() > 0) {
 			JPanel holder = new Rows();
 			holder.add(tiles);
-			rows.add(new Section("Configuration", holder));
+			names.add("Configuration (" + tiles.getComponentCount() + ")");
+			bodies.add(holder);
 		}
-		if (actionCount > 0) rows.add(new Section("Actions", actions));
+		if (actionCount > 0) { names.add("Actions"); bodies.add(actions); }
+
+		JPanel target = rows;
+		JPanel advanced = null;
+		if (guided && basicsCount > 0) {
+			basics.add(new Preview(nameField, displayField, typeButton, syncs), 0);
+			rows.add(new Section("Basics", basics, true));
+			if (!bodies.isEmpty()) {
+				advanced = new Rows();
+				advanced.setVisible(false);
+				target = advanced;
+				JPanel panel = advanced;
+				KButton toggle = new KButton("Show advanced settings", KButton.Kind.SECONDARY, null);
+				toggle.addActionListener(e -> {
+					panel.setVisible(!panel.isVisible());
+					toggle.setText(panel.isVisible() ? "Hide advanced settings" : "Show advanced settings");
+					rows.revalidate();
+					rows.repaint();
+				});
+				JPanel toggleRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+				toggleRow.setOpaque(false);
+				toggleRow.add(toggle);
+				rows.add(toggleRow);
+				rows.add(advanced);
+			}
+		}
+		if (bodies.size() == 1) {
+			target.add(new Section("", bodies.get(0), false));
+		} else if (bodies.size() > 1) {
+			// one category at a time instead of one huge page
+			selectedTab = Math.min(selectedTab, bodies.size() - 1);
+			List<Section> cards = new ArrayList<>();
+			TabBar bar = new TabBar(names, selectedTab, index -> {
+				selectedTab = index;
+				for (int i = 0; i < cards.size(); i++) cards.get(i).setVisible(i == index);
+				rows.revalidate();
+				rows.repaint();
+			});
+			target.add(bar);
+			for (int i = 0; i < bodies.size(); i++) {
+				Section card = new Section("", bodies.get(i), false);
+				card.setVisible(i == selectedTab);
+				cards.add(card);
+				target.add(card);
+			}
+		}
 		rows.revalidate();
 		rows.repaint();
 	}
@@ -260,12 +425,37 @@ public class LegacyForm extends FormPage {
 		GuiComponent c = inner(sub);
 		if (c instanceof TextEditField field) return textField(field, sub);
 		if (c instanceof CheckboxComponent box) return checkBox(box, "");
+		if (c instanceof SimpleImageComponent image) return image(image);
 		if (c instanceof DynamicTextButton || c instanceof TextButton) return button(c);
-		return label(c);
+		if (c instanceof DynamicTextComponent || c instanceof TextComponent) return label(c);
+		return new JPanel(); // unknown kind of component: nothing to show
 	}
 
 	private static String textOf(GuiComponent c) {
 		return c instanceof DynamicTextComponent d ? d.getText() : ((TextComponent) c).getText();
+	}
+
+	/** A small preview of an image of the old layout; clicking it forwards the click (image buttons) */
+	private JComponent image(SimpleImageComponent component) {
+		JLabel label = new JLabel();
+		label.setPreferredSize(new Dimension(40, 40));
+		label.setHorizontalAlignment(SwingConstants.CENTER);
+		label.setCursor(Cursor.getPredefinedCursor(component instanceof ImageButton ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+		label.addMouseListener(new java.awt.event.MouseAdapter() {
+			@Override public void mouseClicked(java.awt.event.MouseEvent e) {
+				if (component instanceof ImageButton) component.click(0.5f, 0.5f, MouseCode.BUTTON_LEFT);
+			}
+		});
+		syncs.add(() -> {
+			var images = component.getShownImages();
+			java.awt.image.BufferedImage img = images.isEmpty() ? null : images.iterator().next();
+			if (img == null) { label.setIcon(null); return; }
+			double scale = Math.min(36.0 / img.getWidth(), 36.0 / img.getHeight());
+			int w = Math.max(1, (int) Math.round(img.getWidth() * scale)), h = Math.max(1, (int) Math.round(img.getHeight() * scale));
+			Image scaled = img.getScaledInstance(w, h, Image.SCALE_FAST);
+			label.setIcon(new ImageIcon(scaled));
+		});
+		return label;
 	}
 
 	private JComponent label(GuiComponent c) {
@@ -273,7 +463,10 @@ public class LegacyForm extends FormPage {
 		label.setFont(Theme.body(13f));
 		label.setForeground(Theme.TEXT);
 		label.setBorder(BorderFactory.createEmptyBorder(8, 0, 8, 0));
-		syncs.add(() -> { if (!label.getText().equals(textOf(c))) label.setText(textOf(c)); });
+		syncs.add(() -> {
+			if (!label.getText().equals(textOf(c))) label.setText(textOf(c));
+			if (c instanceof ConditionalTextComponent conditional) label.setVisible(conditional.isShown());
+		});
 		return label;
 	}
 
@@ -298,8 +491,12 @@ public class LegacyForm extends FormPage {
 
 	private JComponent textField(TextEditField field, GuiMenu.SubComponent sub) {
 		JTextField input = new JTextField(field.getText());
-		int width = Math.max(90, Math.min(380, Math.round((sub.getMaxX() - sub.getMinX()) * 1100)));
-		input.setPreferredSize(new Dimension(width, 34));
+		boolean number = field instanceof IntEditField || field instanceof FloatEditField;
+		int width = number ? 150 : Math.max(300, Math.min(600, 40 + 8 * field.getText().length())); // room to read the text
+		Dimension size = new Dimension(width, 36);
+		input.setPreferredSize(size);
+		input.setMinimumSize(size);
+		input.setCaretPosition(0);
 		boolean[] updating = {false};
 		Runnable mark = () -> input.putClientProperty("JComponent.outline", field.hasValidValue() ? null : "error");
 		mark.run();
@@ -354,10 +551,11 @@ public class LegacyForm extends FormPage {
 		private static int place(Container p, int width, boolean apply) {
 			int y = 0;
 			for (Component row : p.getComponents()) {
+				if (!row.isVisible()) continue;
 				row.setSize(width, 1);
 				int h = row.getPreferredSize().height;
 				if (apply) row.setBounds(0, y, width, h);
-				y += h + Theme.SPACE_SM;
+				y += h + Theme.SPACE;
 			}
 			return y;
 		}
@@ -365,19 +563,21 @@ public class LegacyForm extends FormPage {
 
 	/** A rounded panel with a title that can be collapsed, like the property panels of design tools */
 	private static class Section extends JPanel {
-		private static final int HEADER = 44, PAD = 16;
+		private static final int PAD = 22;
+		private final int header;
 		private final JPanel body;
 		private boolean collapsed;
 
-		Section(String title, JPanel body) {
+		Section(String title, JPanel body, boolean showHeader) {
 			super(null);
+			header = showHeader ? 52 : PAD - 6;
 			this.body = body;
 			setOpaque(false);
 			add(body);
 			setCursor(Cursor.getDefaultCursor());
 			addMouseListener(new java.awt.event.MouseAdapter() {
 				@Override public void mouseClicked(java.awt.event.MouseEvent e) {
-					if (e.getY() < HEADER) {
+					if (header > 30 && e.getY() < header) {
 						collapsed = !collapsed;
 						body.setVisible(!collapsed);
 						revalidate();
@@ -387,18 +587,18 @@ public class LegacyForm extends FormPage {
 			});
 			addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
 				@Override public void mouseMoved(java.awt.event.MouseEvent e) {
-					setCursor(Cursor.getPredefinedCursor(e.getY() < HEADER ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
+					setCursor(Cursor.getPredefinedCursor(e.getY() < header ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR));
 				}
 			});
 			this.title = title;
 			setLayout(new LayoutManager() {
 				@Override public void addLayoutComponent(String name, Component comp) {}
 				@Override public void removeLayoutComponent(Component comp) {}
-				@Override public Dimension minimumLayoutSize(Container p) { return new Dimension(200, HEADER); }
+				@Override public Dimension minimumLayoutSize(Container p) { return new Dimension(200, header); }
 				@Override public Dimension preferredLayoutSize(Container p) { return new Dimension(200, height(p.getWidth())); }
 				@Override public void layoutContainer(Container p) {
 					int w = p.getWidth() - 2 * PAD;
-					body.setBounds(PAD, HEADER, w, bodyHeight(w));
+					body.setBounds(PAD, header, w, bodyHeight(w));
 				}
 			});
 		}
@@ -412,7 +612,7 @@ public class LegacyForm extends FormPage {
 		}
 
 		private int height(int width) {
-			return HEADER + (collapsed ? 0 : bodyHeight(width - 2 * PAD) + PAD);
+			return header + (collapsed ? 0 : bodyHeight(width - 2 * PAD) + PAD);
 		}
 
 		@Override
@@ -423,16 +623,113 @@ public class LegacyForm extends FormPage {
 			g2.fillRoundRect(0, 0, w, h, Theme.RADIUS * 2, Theme.RADIUS * 2);
 			g2.setColor(Theme.BORDER);
 			g2.drawRoundRect(0, 0, w - 1, h - 1, Theme.RADIUS * 2, Theme.RADIUS * 2);
+			if (header <= 30) { g2.dispose(); return; }
 			g2.setColor(Theme.TEXT);
 			g2.setFont(Theme.title(14f));
 			FontMetrics fm = g2.getFontMetrics();
-			g2.drawString(title, PAD, (HEADER - fm.getHeight()) / 2 + fm.getAscent());
+			g2.drawString(title, PAD, (header - fm.getHeight()) / 2 + fm.getAscent());
 			// chevron
 			g2.setColor(Theme.TEXT_MUTED);
 			g2.setStroke(new BasicStroke(1.8f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-			int cx = w - PAD - 6, cy = HEADER / 2;
+			int cx = w - PAD - 6, cy = header / 2;
 			if (collapsed) { g2.drawLine(cx - 3, cy - 5, cx + 3, cy); g2.drawLine(cx + 3, cy, cx - 3, cy + 5); }
 			else { g2.drawLine(cx - 5, cy - 3, cx, cy + 3); g2.drawLine(cx, cy + 3, cx + 5, cy - 3); }
+			g2.dispose();
+		}
+	}
+
+	/** Row of tabs; the selected one is highlighted with the accent color */
+	private static class TabBar extends JPanel {
+		private final List<Tab> tabs = new ArrayList<>();
+
+		TabBar(List<String> names, int selected, java.util.function.IntConsumer onSelect) {
+			super(new FlowLayout(FlowLayout.LEFT, 6, 0));
+			setOpaque(false);
+			setBorder(BorderFactory.createEmptyBorder(0, -6, 4, 0));
+			for (int i = 0; i < names.size(); i++) {
+				final int index = i;
+				Tab tab = new Tab(names.get(i), i == selected, () -> {
+					tabs.forEach(t -> t.chosen = t == tabs.get(index));
+					repaint();
+					onSelect.accept(index);
+				});
+				tabs.add(tab);
+				add(tab);
+			}
+		}
+	}
+
+	private static class Tab extends JComponent {
+		private final String name;
+		private boolean chosen, over;
+
+		Tab(String name, boolean chosen, Runnable onClick) {
+			this.name = name;
+			this.chosen = chosen;
+			setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+			setPreferredSize(new Dimension(getFontMetrics(Theme.bodyBold(13f)).stringWidth(name) + 36, 38));
+			addMouseListener(new java.awt.event.MouseAdapter() {
+				@Override public void mouseEntered(java.awt.event.MouseEvent e) { over = true; repaint(); }
+				@Override public void mouseExited(java.awt.event.MouseEvent e) { over = false; repaint(); }
+				@Override public void mouseClicked(java.awt.event.MouseEvent e) { onClick.run(); }
+			});
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			Graphics2D g2 = Theme.smooth(g);
+			int w = getWidth(), h = getHeight();
+			if (chosen || over) {
+				g2.setColor(chosen ? Theme.SURFACE : Theme.SURFACE_HOVER);
+				g2.fillRoundRect(0, 0, w, h, Theme.RADIUS * 2, Theme.RADIUS * 2);
+			}
+			if (chosen) {
+				g2.setColor(Theme.ACCENT);
+				g2.fillRoundRect(12, h - 4, w - 24, 3, 3, 3);
+			}
+			g2.setColor(chosen ? Theme.TEXT : Theme.TEXT_MUTED);
+			g2.setFont(Theme.bodyBold(13f));
+			FontMetrics fm = g2.getFontMetrics();
+			g2.drawString(name, (w - fm.stringWidth(name)) / 2, (h - fm.getHeight()) / 2 + fm.getAscent() - 1);
+			g2.dispose();
+		}
+	}
+
+	/** Live preview of the item being edited: sprite of its type, display name and internal name */
+	private static class Preview extends JComponent {
+		private String title = "", subtitle = "";
+		private java.awt.image.BufferedImage sprite = PixelArt.get("gem");
+
+		Preview(TextEditField name, TextEditField display, GuiComponent type, List<Runnable> syncs) {
+			setPreferredSize(new Dimension(100, 76));
+			Runnable update = () -> {
+				String shown = display != null ? display.getText().replaceAll("&[0-9a-fk-or]", "") : "";
+				String internal = name != null ? name.getText() : "";
+				String kind = type != null ? textOf(type) : "";
+				title = shown.isBlank() ? (internal.isBlank() ? "New item" : internal) : shown;
+				subtitle = (internal.isBlank() ? "" : internal + "  -  ") + kind;
+				java.awt.image.BufferedImage found = PixelArt.forLabel(kind);
+				sprite = found != null ? found : PixelArt.get("gem");
+				repaint();
+			};
+			update.run();
+			syncs.add(update);
+		}
+
+		@Override
+		protected void paintComponent(Graphics g) {
+			Graphics2D g2 = Theme.smooth(g);
+			int w = getWidth(), h = getHeight();
+			g2.setColor(Theme.BG);
+			g2.fillRoundRect(0, 0, w, h - 8, Theme.RADIUS * 2, Theme.RADIUS * 2);
+			g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+			g2.drawImage(sprite, 16, (h - 8 - 48) / 2, 48, 48, null);
+			g2.setColor(Theme.TEXT);
+			g2.setFont(Theme.title(16f));
+			g2.drawString(title, 80, 30);
+			g2.setColor(Theme.TEXT_MUTED);
+			g2.setFont(Theme.body(12f));
+			g2.drawString(subtitle, 80, 50);
 			g2.dispose();
 		}
 	}

@@ -17,13 +17,13 @@ public class FormPage extends JPanel {
 		JLabel sub = new JLabel(subtitle);
 		sub.setFont(Theme.body(13f));
 		sub.setForeground(Theme.TEXT_MUTED);
-		JPanel texts = new JPanel(new GridLayout(2, 1, 0, 4));
+		JPanel texts = new JPanel(new GridLayout(subtitle.isEmpty() ? 1 : 2, 1, 0, 4));
 		texts.setOpaque(false);
 		texts.add(heading);
-		texts.add(sub);
+		if (!subtitle.isEmpty()) texts.add(sub);
 		JPanel top = new JPanel(new BorderLayout(Theme.SPACE, 0));
 		top.setOpaque(false);
-		top.setBorder(BorderFactory.createEmptyBorder(0, 0, 24, 0));
+		top.setBorder(BorderFactory.createEmptyBorder(0, 0, subtitle.isEmpty() ? 16 : 24, 0));
 		top.add(texts, BorderLayout.CENTER);
 		if (headerActions != null) top.add(headerActions, BorderLayout.EAST);
 

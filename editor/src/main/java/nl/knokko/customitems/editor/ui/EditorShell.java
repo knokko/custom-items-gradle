@@ -172,9 +172,15 @@ public class EditorShell {
 			return;
 		}
 		if (component instanceof GuiMenu menu && LegacyForm.supports(menu)) {
-			showForm(menu);
-			return;
+			try {
+				showForm(menu);
+				return;
+			} catch (RuntimeException broken) {
+				// never leave the user without a working screen: use the old rendering instead
+				broken.printStackTrace();
+			}
 		}
+		if (component instanceof GuiMenu) System.err.println("Legacy rendering for " + component.getClass().getName());
 		content.show("legacy");
 		if (project == null) {
 			((CardLayout) sidebarHolder.getLayout()).show(sidebarHolder, "home");
