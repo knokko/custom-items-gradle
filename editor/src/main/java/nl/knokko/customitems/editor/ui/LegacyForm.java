@@ -241,8 +241,113 @@ public class LegacyForm extends FormPage {
 		return segments;
 	}
 
+	/** A label alone on its line, followed by controls, is the title of a group of controls */
+	private static boolean hasHeadings(List<List<GuiMenu.SubComponent>> segments) {
+		for (int i = 0; i + 1 < segments.size(); i++) {
+			List<GuiMenu.SubComponent> segment = segments.get(i), next = segments.get(i + 1);
+			if (segment.size() == 1 && isLabel(inner(segment.get(0))) && !next.isEmpty() && !isLabel(inner(next.get(0)))) return true;
+		}
+		return false;
+	}
+
+	/** One titled section per heading, each holding the controls that follow it */
+	private void buildGrouped(List<List<GuiMenu.SubComponent>> segments) {
+		List<String> titles = new ArrayList<>();
+		List<JPanel> bodies = new ArrayList<>();
+		JPanel body = new Rows();
+		JPanel buttons = new JPanel(new WrapLayout(FlowLayout.LEFT, Theme.SPACE_SM, 0));
+		buttons.setOpaque(false);
+		String title = "";
+		List<String> notes = new ArrayList<>();
+		for (int i = 0; i < segments.size(); i++) {
+			List<GuiMenu.SubComponent> segment = segments.get(i);
+			boolean heading = segment.size() == 1 && isLabel(inner(segment.get(0))) && i + 1 < segments.size()
+					&& !segments.get(i + 1).isEmpty() && !isLabel(inner(segments.get(i + 1).get(0)));
+			if (heading) {
+				if (buttons.getComponentCount() > 0) body.add(buttons);
+				if (body.getComponentCount() > 0) { titles.add(title); bodies.add(body); }
+				body = new Rows();
+				buttons = new JPanel(new WrapLayout(FlowLayout.LEFT, Theme.SPACE_SM, 0));
+				buttons.setOpaque(false);
+				title = textOf(inner(segment.get(0))).replaceAll(":\\s*$", "");
+				continue;
+			}
+			String pending = null;
+			for (int j = 0; j < segment.size(); j++) {
+				GuiMenu.SubComponent sub = segment.get(j);
+				GuiComponent c = inner(sub);
+				if (isLabel(c)) {
+					if (pending != null) notes.add(pending);
+					pending = textOf(c);
+					continue;
+				}
+				String label = pending;
+				pending = null;
+				if (c instanceof CheckboxComponent box && label == null && j + 1 < segment.size() && isLabel(inner(segment.get(j + 1)))) {
+					label = textOf(inner(segment.get(++j)));
+				}
+				if (c instanceof CheckboxComponent box && label != null) {
+					JPanel toggle = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+					toggle.setOpaque(false);
+					toggle.add(checkBox(box, label.replaceAll(":\\s*$", "")));
+					body.add(toggle);
+				} else if (label != null) {
+					body.add(labeledRow(label, sub));
+				} else {
+					buttons.add(widget(sub));
+				}
+			}
+			if (pending != null) notes.add(pending);
+		}
+		if (buttons.getComponentCount() > 0) body.add(buttons);
+		if (body.getComponentCount() > 0) { titles.add(title); bodies.add(body); }
+		if (!notes.isEmpty()) rows.add(noteArea(String.join(" ", notes)));
+		for (int i = 0; i < bodies.size(); i++) rows.add(new Section(titles.get(i), bodies.get(i), !titles.get(i).isEmpty()));
+		rows.revalidate();
+		rows.repaint();
+	}
+
+	private JComponent noteArea(String text) {
+		JTextArea note = new JTextArea(text);
+		note.setEditable(false);
+		note.setFocusable(false);
+		note.setOpaque(false);
+		note.setLineWrap(true);
+		note.setWrapStyleWord(true);
+		note.setFont(Theme.body(12f));
+		note.setForeground(Theme.TEXT_MUTED);
+		note.setBorder(BorderFactory.createEmptyBorder(0, 2, 4, 0));
+		return note;
+	}
+
+	/** A row with the (explained) name of a setting on the left and its control on the right */
+	private JPanel labeledRow(String label, GuiMenu.SubComponent sub) {
+		JPanel row = new JPanel(new BorderLayout(Theme.SPACE_LG, 0));
+		row.setOpaque(false);
+		row.setBorder(BorderFactory.createEmptyBorder(6, 0, 6, 0));
+		String key = label.replaceAll(":\\s*$", "").toLowerCase();
+		String text = label.replaceAll(":\\s*$", "").replace("&", "&amp;").replace("<", "&lt;");
+		String help = HELP.get(key);
+		JLabel name = new JLabel("<html><body style='width:230px'><span style='color:#E4E6EA'>" + text + "</span>"
+				+ (help == null ? "" : "<br><span style='font-size:10px;color:#8A90A6'>" + help + "</span>") + "</body></html>");
+		name.setFont(Theme.body(13f));
+		JPanel holder = new JPanel(new GridBagLayout());
+		holder.setOpaque(false);
+		GridBagConstraints west = new GridBagConstraints();
+		west.anchor = GridBagConstraints.WEST;
+		west.weightx = 1;
+		holder.add(widget(sub), west);
+		row.add(name, BorderLayout.WEST);
+		row.add(holder, BorderLayout.CENTER);
+		return row;
+	}
+
 	/** Groups the controls in sections: properties (label + control), tiles for sub screens, and plain actions */
 	private void buildSections(List<List<GuiMenu.SubComponent>> segments) {
+		if (hasHeadings(segments)) {
+			buildGrouped(segments);
+			return;
+		}
 		JPanel properties = new Rows(), numbers = new Rows(), actions = new Rows();
 		JPanel toggles = new JPanel(new WrapLayout(FlowLayout.LEFT, 32, 4));
 		toggles.setOpaque(false);
@@ -390,6 +495,9 @@ public class LegacyForm extends FormPage {
 		}
 		if (bodies.size() == 1) {
 			target.add(new Section("", bodies.get(0), false));
+		} else if (bodies.size() > 1 && propertyCount + numberCount + toggleCount + tiles.getComponentCount() + actionCount < 12) {
+			// a small screen fits on one page: titled sections, no tabs
+			for (int i = 0; i < bodies.size(); i++) target.add(new Section(names.get(i).replaceAll(" \\(\\d+\\)$", ""), bodies.get(i), true));
 		} else if (bodies.size() > 1) {
 			// one category at a time instead of one huge page
 			selectedTab = Math.min(selectedTab, bodies.size() - 1);
@@ -476,9 +584,9 @@ public class LegacyForm extends FormPage {
 
 	private JComponent button(GuiComponent c) {
 		String text = textOf(c);
-		KButton button = new KButton(text, kindOf(text), () -> c.click(0.5f, 0.5f, MouseCode.BUTTON_LEFT));
+		KButton button = new KButton(friendly(text), iconFor(text), kindOf(text), () -> c.click(0.5f, 0.5f, MouseCode.BUTTON_LEFT));
 		syncs.add(() -> {
-			String current = textOf(c);
+			String current = friendly(textOf(c));
 			if (!button.getText().equals(current)) { button.setText(current); button.revalidate(); }
 			boolean enabled = !(c instanceof ConditionalTextButton conditional) || conditional.isEnabled();
 			if (button.isEnabled() != enabled) button.setEnabled(enabled);
@@ -486,10 +594,27 @@ public class LegacyForm extends FormPage {
 		return button;
 	}
 
+	/** Symbol-only buttons of the old layout get a readable name */
+	private static String friendly(String text) {
+		return switch (text.trim()) {
+			case "+" -> "Add";
+			case "-", "x", "X" -> "Remove";
+			default -> text;
+		};
+	}
+
+	private static Icon iconFor(String text) {
+		return switch (text.trim()) {
+			case "+" -> Icon.PLUS;
+			case "-", "x", "X" -> Icon.TRASH;
+			default -> null;
+		};
+	}
+
 	private static KButton.Kind kindOf(String text) {
 		String t = text.toLowerCase();
 		if (t.equals("?") || t.startsWith("back") || t.startsWith("cancel") || t.startsWith("quit")) return KButton.Kind.GHOST;
-		if (t.startsWith("delete") || t.startsWith("remove")) return KButton.Kind.DANGER;
+		if (t.startsWith("delete") || t.startsWith("remove") || t.equals("-") || t.equals("x")) return KButton.Kind.DANGER;
 		return KButton.Kind.SECONDARY;
 	}
 

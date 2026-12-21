@@ -2,6 +2,7 @@ package nl.knokko.customitems.editor.ui;
 
 import nl.knokko.customitems.editor.menu.commandhelp.CommandBlockHelpOverview;
 import nl.knokko.customitems.editor.menu.edit.EditMenu;
+import nl.knokko.customitems.editor.menu.edit.Picker;
 import nl.knokko.customitems.editor.menu.edit.collection.DedicatedCollectionEdit;
 import nl.knokko.customitems.editor.menu.main.CombineMenu;
 import nl.knokko.customitems.editor.menu.main.CreateMenu;
@@ -171,6 +172,11 @@ public class EditorShell {
 			showCollection(collection);
 			return;
 		}
+		if (component instanceof Picker picker) {
+			// a choice is made in place, over the screen that asked for it, instead of in a screen of its own
+			openPicker(picker);
+			return;
+		}
 		if (component instanceof GuiMenu menu && LegacyForm.supports(menu)) {
 			try {
 				showForm(menu);
@@ -297,6 +303,17 @@ public class EditorShell {
 		navActive = navOverview;
 		bar.setCompact(compactSidebar); // after adding the entries, so that they all adapt
 		return bar;
+	}
+
+	private void openPicker(Picker picker) {
+		palette.setBounds(0, 0, frame.getLayeredPane().getWidth(), frame.getLayeredPane().getHeight());
+		java.util.List<CommandPalette.Command> commands = new java.util.ArrayList<>();
+		Runnable reset = picker.reset();
+		if (reset != null) commands.add(new CommandPalette.Command(Icon.TRASH, "None (clear the choice)", "Reset", reset));
+		for (Picker.Choice choice : picker.choices()) {
+			commands.add(new CommandPalette.Command(Icon.ITEM, choice.image(), choice.label(), "", choice.pick()));
+		}
+		palette.open(commands, "Search...", picker::cancel);
 	}
 
 	public void openPalette() {

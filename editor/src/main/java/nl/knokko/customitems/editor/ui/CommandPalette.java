@@ -10,14 +10,19 @@ import java.util.Locale;
 /** Ctrl K palette: type to filter all navigation targets and actions, Enter to run, Escape to close. */
 public class CommandPalette extends JComponent {
 
-	public record Command(Icon icon, String label, String section, Runnable run) {}
+	public record Command(Icon icon, java.awt.image.BufferedImage image, String label, String section, Runnable run) {
+		public Command(Icon icon, String label, String section, Runnable run) {
+			this(icon, null, label, section, run);
+		}
+	}
 
 	private static final int WIDTH = 520, ROW = 36, MAX_ROWS = 9;
 
 	private final JTextField field = new JTextField();
 	private List<Command> all = new ArrayList<>();
 	private final List<Command> shown = new ArrayList<>();
-	private int selected;
+	private int selected, offset;
+	private Runnable onCancel;
 
 	public CommandPalette() {
 		setLayout(null);
@@ -36,17 +41,21 @@ public class CommandPalette extends JComponent {
 					case KeyEvent.VK_DOWN -> { move(1); e.consume(); }
 					case KeyEvent.VK_UP -> { move(-1); e.consume(); }
 					case KeyEvent.VK_ENTER -> { runSelected(); e.consume(); }
-					case KeyEvent.VK_ESCAPE -> { close(); e.consume(); }
+					case KeyEvent.VK_ESCAPE -> { dismiss(); e.consume(); }
 				}
 			}
 		});
 		addMouseListener(new MouseAdapter() {
 			@Override public void mousePressed(MouseEvent e) {
 				Rectangle panel = panelBounds();
-				if (!panel.contains(e.getPoint())) { close(); return; }
+				if (!panel.contains(e.getPoint())) { dismiss(); return; }
 				int row = rowAt(e.getPoint());
 				if (row >= 0) { selected = row; runSelected(); }
 			}
+		});
+		addMouseWheelListener(e -> {
+			offset = Math.max(0, Math.min(Math.max(0, shown.size() - MAX_ROWS), offset + e.getWheelRotation()));
+			repaint();
 		});
 		addMouseMotionListener(new MouseMotionAdapter() {
 			@Override public void mouseMoved(MouseEvent e) {
@@ -57,7 +66,14 @@ public class CommandPalette extends JComponent {
 	}
 
 	public void open(List<Command> commands) {
+		open(commands, "Type a command or a category...", null);
+	}
+
+	/** Opens the palette as a searchable chooser; onCancel runs when it is dismissed without a choice */
+	public void open(List<Command> commands, String placeholder, Runnable onCancel) {
 		all = commands;
+		this.onCancel = onCancel;
+		field.putClientProperty("JTextField.placeholderText", placeholder);
 		field.setText("");
 		refilter();
 		setVisible(true);
@@ -69,15 +85,28 @@ public class CommandPalette extends JComponent {
 		setVisible(false);
 	}
 
+	/** Closes the palette without a choice */
+	private void dismiss() {
+		close();
+		if (onCancel != null) {
+			Runnable cancel = onCancel;
+			onCancel = null;
+			cancel.run();
+		}
+	}
+
 	private void move(int delta) {
 		if (shown.isEmpty()) return;
 		selected = (selected + delta + shown.size()) % shown.size();
+		if (selected < offset) offset = selected;
+		if (selected >= offset + MAX_ROWS) offset = selected - MAX_ROWS + 1;
 		repaint();
 	}
 
 	private void runSelected() {
 		if (selected < 0 || selected >= shown.size()) return;
 		Command c = shown.get(selected);
+		onCancel = null; // a choice was made
 		close();
 		c.run().run();
 	}
@@ -92,6 +121,7 @@ public class CommandPalette extends JComponent {
 			if (ok) shown.add(c);
 		}
 		selected = 0;
+		offset = 0;
 		repaint();
 	}
 
@@ -106,7 +136,7 @@ public class CommandPalette extends JComponent {
 		int y = p.y - (b.y + 52);
 		if (p.x < b.x || p.x > b.x + b.width || y < 0) return -1;
 		int row = y / ROW;
-		return row < Math.min(MAX_ROWS, shown.size()) ? row : -1;
+		return row < Math.min(MAX_ROWS, shown.size() - offset) ? row + offset : -1;
 	}
 
 	@Override
@@ -132,15 +162,21 @@ public class CommandPalette extends JComponent {
 		if (shown.isEmpty()) {
 			g2.setColor(Theme.TEXT_MUTED);
 			g2.setFont(Theme.body(13f));
-			g2.drawString("No results", b.x + 20, y + 24);
+			g2.drawString(all.isEmpty() ? "Nothing to choose from yet. Add some entries first." : "No results", b.x + 20, y + 24);
 		}
-		for (int i = 0; i < Math.min(MAX_ROWS, shown.size()); i++, y += ROW) {
+		for (int n = 0; n < Math.min(MAX_ROWS, shown.size() - offset); n++, y += ROW) {
+			int i = n + offset;
 			Command c = shown.get(i);
 			if (i == selected) {
 				g2.setColor(Theme.SURFACE_ACTIVE);
 				g2.fillRoundRect(b.x + 6, y + 2, b.width - 12, ROW - 4, 10, 10);
 			}
-			c.icon().paint(g2, b.x + 18, y + (ROW - 18) / 2f, 18, i == selected ? Theme.TEXT : Theme.TEXT_MUTED);
+			if (c.image() != null) {
+				g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+				g2.drawImage(c.image(), b.x + 16, y + 6, 24, 24, null);
+			} else {
+				c.icon().paint(g2, b.x + 18, y + (ROW - 18) / 2f, 18, i == selected ? Theme.TEXT : Theme.TEXT_MUTED);
+			}
 			g2.setFont(Theme.body(13.5f));
 			g2.setColor(Theme.TEXT);
 			FontMetrics fm = g2.getFontMetrics();
