@@ -80,12 +80,16 @@ public class LegacyForm extends FormPage {
 		if (menu.getComponents().isEmpty()) return false;
 		for (GuiMenu.SubComponent sub : menu.getComponents()) {
 			GuiComponent c = inner(sub);
+			if (c == null) continue; // an empty wrapper: nothing to show yet
 			if (c instanceof GuiMenu nested) {
 				if (!nested.getComponents().isEmpty() && !supports(nested)) return false;
 				continue;
 			}
 			if (!(c instanceof DynamicTextComponent || c instanceof TextComponent || c instanceof CheckboxComponent
-					|| c instanceof SimpleImageComponent || isDecoration(c))) return false;
+					|| c instanceof SimpleImageComponent || isDecoration(c))) {
+				System.err.println("LegacyForm cannot show a component of type " + c.getClass().getName());
+				return false;
+			}
 		}
 		return true;
 	}
@@ -171,7 +175,7 @@ public class LegacyForm extends FormPage {
 		shownComponents = innerComponents(menu);
 
 		List<GuiMenu.SubComponent> subs = new ArrayList<>(menu.getComponents());
-		subs.removeIf(sub -> isHeaderButton(inner(sub)) || isDecoration(inner(sub)));
+		subs.removeIf(sub -> inner(sub) == null || isHeaderButton(inner(sub)) || isDecoration(inner(sub)));
 		List<GuiMenu.SubComponent> direct = new ArrayList<>();
 		List<GuiMenu> nested = new ArrayList<>();
 		for (GuiMenu.SubComponent sub : subs) {
@@ -191,7 +195,7 @@ public class LegacyForm extends FormPage {
 		List<GuiMenu.SubComponent> direct = new ArrayList<>();
 		List<GuiMenu> deeper = new ArrayList<>();
 		for (GuiMenu.SubComponent sub : menu.getComponents()) {
-			if (isDecoration(inner(sub))) continue;
+			if (inner(sub) == null || isDecoration(inner(sub))) continue;
 			if (inner(sub) instanceof GuiMenu inside) deeper.add(inside); else direct.add(sub);
 		}
 		out.addAll(segmentsOf(direct));
@@ -286,7 +290,7 @@ public class LegacyForm extends FormPage {
 				if (c instanceof CheckboxComponent && label == null && i + 1 < segment.size() && isLabel(inner(segment.get(i + 1)))) {
 					label = textOf(inner(segment.get(++i)));
 				}
-				if (isButton(c) && textOf(c).endsWith("...") && !textOf(c).equals("Load texture...")) {
+				if (label != null && isButton(c) && textOf(c).endsWith("...") && !textOf(c).equals("Load texture...")) {
 					String title = label != null ? label.replaceAll(":\\s*$", "") : textOf(c).replaceAll("\\.\\.\\.$", "");
 					tiles.add(new Card(title, "Edit...", () -> c.click(0.5f, 0.5f, MouseCode.BUTTON_LEFT)));
 				} else if (label != null && c instanceof CheckboxComponent box) {
