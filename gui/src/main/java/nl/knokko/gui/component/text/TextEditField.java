@@ -102,6 +102,11 @@ public class TextEditField extends TextComponent implements EditableComponent {
 		}
 	}
 	
+	/** False when the current text can't be used as a value (for instance, text in a number field) */
+	public boolean hasValidValue() {
+		return true;
+	}
+
 	@Override
 	public void clickOut(int button){
 		active = false;

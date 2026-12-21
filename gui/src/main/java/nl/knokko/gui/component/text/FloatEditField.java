@@ -56,6 +56,11 @@ public class FloatEditField extends TextEditField {
 		}
 	}
 	
+	@Override
+	public boolean hasValidValue() {
+		return getDouble().hasValue();
+	}
+
 	public Option.Float getFloat() {
 		return getDouble().toFloat();
 	}

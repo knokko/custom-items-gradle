@@ -13,6 +13,16 @@ public class Card extends JComponent {
 	private final String title, description;
 	private final Hover hover;
 
+	/** A plain choice card: just a title */
+	public Card(String title, Runnable action) {
+		this(null, title, "", action);
+	}
+
+	/** A card without icon, with a title and a short description */
+	public Card(String title, String description, Runnable action) {
+		this(null, title, description, action);
+	}
+
 	public Card(Icon icon, String title, String description, Runnable action) {
 		this.icon = icon;
 		this.title = title;
@@ -36,7 +46,7 @@ public class Card extends JComponent {
 
 	@Override
 	public Dimension getPreferredSize() {
-		return new Dimension(MIN_WIDTH, HEIGHT);
+		return new Dimension(MIN_WIDTH, icon == null ? 52 : HEIGHT);
 	}
 
 	@Override
@@ -54,16 +64,23 @@ public class Card extends JComponent {
 			g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
 		}
 
-		int tile = 40, tx = Theme.SPACE_LG - 4, ty = (h - tile) / 2;
-		g2.setColor(Theme.mix(Theme.SURFACE_ACTIVE, Theme.SURFACE_ACTIVE.brighter(), t));
-		g2.fillRoundRect(tx, ty, tile, tile, Theme.RADIUS * 2, Theme.RADIUS * 2);
-		icon.paint(g2, tx + (tile - 20) / 2f, ty + (tile - 20) / 2f, 20, Theme.mix(Theme.TEXT_MUTED, Theme.ACCENT, t));
+		int tile = icon == null ? 0 : 40, tx = Theme.SPACE_LG - 4, ty = (h - tile) / 2;
+		if (icon != null) {
+			g2.setColor(Theme.mix(Theme.SURFACE_ACTIVE, Theme.SURFACE_ACTIVE.brighter(), t));
+			g2.fillRoundRect(tx, ty, tile, tile, Theme.RADIUS * 2, Theme.RADIUS * 2);
+			icon.paint(g2, tx + (tile - 20) / 2f, ty + (tile - 20) / 2f, 20, Theme.mix(Theme.TEXT_MUTED, Theme.ACCENT, t));
+		}
 
-		int textX = tx + tile + Theme.SPACE;
+		int textX = icon == null ? tx : tx + tile + Theme.SPACE;
 		int avail = w - textX - Theme.SPACE;
 		g2.setColor(Theme.TEXT);
 		g2.setFont(Theme.title(14f));
 		FontMetrics fm = g2.getFontMetrics();
+		if (description.isEmpty()) {
+			g2.drawString(ellipsize(title, fm, avail), textX, (h - fm.getHeight()) / 2 + fm.getAscent());
+			g2.dispose();
+			return;
+		}
 		g2.drawString(ellipsize(title, fm, avail), textX, h / 2 - 3);
 		g2.setColor(Theme.TEXT_MUTED);
 		g2.setFont(Theme.body(12f));

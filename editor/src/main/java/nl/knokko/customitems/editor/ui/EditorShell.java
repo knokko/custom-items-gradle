@@ -8,6 +8,7 @@ import nl.knokko.customitems.editor.menu.main.CreateMenu;
 import nl.knokko.customitems.editor.menu.main.LoadMenu;
 import nl.knokko.customitems.editor.menu.main.MainMenu;
 import nl.knokko.gui.component.GuiComponent;
+import nl.knokko.gui.component.menu.GuiMenu;
 
 import javax.swing.*;
 import java.awt.*;
@@ -170,6 +171,10 @@ public class EditorShell {
 			showCollection(collection);
 			return;
 		}
+		if (component instanceof GuiMenu menu && LegacyForm.supports(menu)) {
+			showForm(menu);
+			return;
+		}
 		content.show("legacy");
 		if (project == null) {
 			((CardLayout) sidebarHolder.getLayout()).show(sidebarHolder, "home");
@@ -186,7 +191,18 @@ public class EditorShell {
 		legacyPanel.requestFocusInWindow();
 	}
 
-	private JComponent collectionView, entryView;
+	private JComponent collectionView, entryView, formView;
+
+	private void showForm(GuiMenu menu) {
+		if (formView != null) content.remove(formView);
+		formView = new LegacyForm(menu);
+		content.add(formView, "form");
+		content.show("form");
+		content.revalidate();
+		if (project == null) ((CardLayout) sidebarHolder.getLayout()).show(sidebarHolder, "home");
+		select(project == null ? null : navActive);
+		status.setMessage(project != null ? "Editing " + project.getFileName() : "Working", Theme.ACCENT);
+	}
 
 	private void showEntry(GuiComponent component) {
 		if (entryView != null) content.remove(entryView);

@@ -40,22 +40,25 @@ public class ResponsiveGrid extends JPanel implements Scrollable {
 		int inner = Math.max(Card.MIN_WIDTH, width - in.left - in.right);
 		int cols = Math.max(1, (inner + GAP) / (Card.MIN_WIDTH + GAP));
 		int cardW = (inner - (cols - 1) * GAP) / cols;
-		int y = in.top, col = 0;
+		int y = in.top, col = 0, cardH = Card.HEIGHT;
 		boolean first = true;
+		for (Component c : p.getComponents()) {
+			if (c.isVisible() && !isHeading(c)) { cardH = c.getPreferredSize().height; break; }
+		}
 		for (Component c : p.getComponents()) {
 			if (!c.isVisible()) continue;
 			if (isHeading(c)) {
-				if (col != 0) { y += Card.HEIGHT + GAP; col = 0; }
+				if (col != 0) { y += cardH + GAP; col = 0; }
 				if (!first) y += SECTION_GAP - GAP;
 				if (place) c.setBounds(in.left, y, inner, HEADING_HEIGHT);
 				y += HEADING_HEIGHT + 4;
 			} else {
-				if (place) c.setBounds(in.left + col * (cardW + GAP), y, cardW, Card.HEIGHT);
-				if (++col == cols) { col = 0; y += Card.HEIGHT + GAP; }
+				if (place) c.setBounds(in.left + col * (cardW + GAP), y, cardW, cardH);
+				if (++col == cols) { col = 0; y += cardH + GAP; }
 			}
 			first = false;
 		}
-		if (col != 0) y += Card.HEIGHT + GAP;
+		if (col != 0) y += cardH + GAP;
 		return y + in.bottom;
 	}
 
