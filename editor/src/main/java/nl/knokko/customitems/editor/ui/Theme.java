@@ -50,22 +50,37 @@ public final class Theme {
 
 	/** Font for titles and headings */
 	public static Font title(float size) {
+		ensureFonts();
 		return semibold.deriveFont(size);
 	}
 
 	/** Font for body text */
 	public static Font body(float size) {
+		ensureFonts();
 		return regular.deriveFont(size);
 	}
 
 	/** Font for labels and buttons */
 	public static Font bodyBold(float size) {
+		ensureFonts();
 		return medium.deriveFont(size);
+	}
+
+	/** Loads the fonts if that didn't happen yet (the legacy screens may ask for a font before install() ran) */
+	private static void ensureFonts() {
+		if (regular == null) {
+			regular = load("Inter-Regular.ttf");
+			medium = load("Inter-Medium.ttf");
+			semibold = load("Inter-SemiBold.ttf");
+		}
 	}
 
 	private static Font load(String name) {
 		try (InputStream in = Theme.class.getResourceAsStream("fonts/" + name)) {
-			return Font.createFont(Font.TRUETYPE_FONT, in);
+			Font font = Font.createFont(Font.TRUETYPE_FONT, in);
+			// registering lets `new Font(font.getFontName(), ...)` find it, which the legacy text renderer does
+			GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(font);
+			return font;
 		} catch (Exception e) {
 			System.err.println("Failed to load font " + name + ": " + e);
 			return new Font(Font.SANS_SERIF, Font.PLAIN, 12);
@@ -81,9 +96,7 @@ public final class Theme {
 
 	/** Installs the dark look and feel and the design tokens. Must be called once, before creating any window. */
 	public static void install() {
-		regular = load("Inter-Regular.ttf");
-		medium = load("Inter-Medium.ttf");
-		semibold = load("Inter-SemiBold.ttf");
+		ensureFonts();
 
 		UIManager.put("Component.arc", RADIUS_SM);
 		UIManager.put("Button.arc", RADIUS_SM);
