@@ -119,7 +119,6 @@ public class Sidebar extends JPanel {
 		for (NavButton b : items) b.setSelected(b == selected);
 	}
 
-	public void addFiller() {}
 
 	public boolean isCompact() {
 		return compact;
