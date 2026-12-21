@@ -99,6 +99,21 @@ public class EditMenu extends GuiMenu {
 	public void openCombinedResourcepacks() { state.getWindow().setMainComponent(new CombinedResourcepackCollectionEdit(this, set)); }
 	public void openExport() { state.getWindow().setMainComponent(new ExportMenu(set, this, fileName)); }
 
+	// Direct entries to the collections that used to hide behind portal screens
+	public void openCraftingRecipes() { state.getWindow().setMainComponent(new nl.knokko.customitems.editor.menu.edit.recipe.RecipeCollectionEdit(set, this)); }
+	public void openCookingRecipes() { state.getWindow().setMainComponent(new nl.knokko.customitems.editor.menu.edit.recipe.cooking.CookingRecipeCollectionEdit(this, set)); }
+	public void openSmithingRecipes() { state.getWindow().setMainComponent(new nl.knokko.customitems.editor.menu.edit.recipe.smithing.SmithingRecipeCollectionEdit(this, set)); }
+	public void openUpgrades() { state.getWindow().setMainComponent(new nl.knokko.customitems.editor.menu.edit.upgrade.UpgradeCollectionEdit(this, set)); }
+	public void openBlockDrops() { state.getWindow().setMainComponent(new nl.knokko.customitems.editor.menu.edit.drops.block.BlockDropCollectionEdit(set, this)); }
+	public void openMobDrops() { state.getWindow().setMainComponent(new nl.knokko.customitems.editor.menu.edit.drops.mob.MobDropCollectionEdit(set, this)); }
+	public void openProjectileCovers() { state.getWindow().setMainComponent(new nl.knokko.customitems.editor.menu.edit.projectile.cover.ProjectileCoverCollectionEdit(set, this)); }
+	public void openProjectileList() { state.getWindow().setMainComponent(new nl.knokko.customitems.editor.menu.edit.projectile.ProjectileCollectionEdit(set, this)); }
+	public void openEnergyTypes() { state.getWindow().setMainComponent(new nl.knokko.customitems.editor.menu.edit.container.energy.EnergyTypeCollectionEdit(this, set)); }
+	public void openFuelRegistries() { state.getWindow().setMainComponent(new nl.knokko.customitems.editor.menu.edit.container.fuel.FuelRegistryCollectionEdit(this, set)); }
+	public void openContainerList() { state.getWindow().setMainComponent(new nl.knokko.customitems.editor.menu.edit.container.ContainerCollectionEdit(set, this)); }
+	public void openOreVeins() { state.getWindow().setMainComponent(new nl.knokko.customitems.editor.menu.edit.worldgen.OreVeinGeneratorCollectionEdit(this, set)); }
+	public void openTrees() { state.getWindow().setMainComponent(new nl.knokko.customitems.editor.menu.edit.worldgen.TreeGeneratorCollectionEdit(this, set)); }
+
 	/** Generates the wiki and shows the follow-up screen. Returns null on success, or an error message. */
 	public String generateWiki() {
 		try {

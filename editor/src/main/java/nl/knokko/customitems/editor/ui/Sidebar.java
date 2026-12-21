@@ -13,15 +13,43 @@ public class Sidebar extends JPanel {
 	private final List<NavButton> items = new ArrayList<>();
 	private final List<JLabel> sections = new ArrayList<>();
 	private final JComponent brand;
+	private final JPanel body = new JPanel(), footer = new JPanel();
 	private boolean compact;
 
 	public Sidebar() {
-		setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
+		setLayout(new BorderLayout());
 		setBackground(Theme.SIDEBAR);
 		setBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Theme.BORDER));
 		brand = brand();
-		add(brand);
+		for (JPanel p : new JPanel[] {body, footer}) {
+			p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+			p.setOpaque(false);
+		}
+		// the entries scroll when there are many of them; the footer (project actions) stays in view
+		JScrollPane scroll = new JScrollPane(body, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+		scroll.setBorder(null);
+		scroll.setOpaque(false);
+		scroll.getViewport().setOpaque(false);
+		scroll.getVerticalScrollBar().setUnitIncrement(24);
+		add(brand, BorderLayout.NORTH);
+		add(scroll, BorderLayout.CENTER);
+		add(footer, BorderLayout.SOUTH);
+		footer.setBorder(BorderFactory.createEmptyBorder(0, 0, 8, 0));
 		applyWidth();
+	}
+
+	/** Adds an entry to the bottom part, which stays visible when the other entries scroll */
+	public NavButton addFooterItem(Icon icon, String label, Runnable action) {
+		NavButton b = new NavButton(icon, label, action);
+		b.setAlignmentX(Component.LEFT_ALIGNMENT);
+		items.add(b);
+		footer.add(b);
+		return b;
+	}
+
+	public void addFooterSection(String title) {
+		JLabel l = section(title);
+		footer.add(l);
 	}
 
 	private JComponent brand() {
@@ -60,10 +88,14 @@ public class Sidebar extends JPanel {
 		l.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
 		l.setToolTipText(text);
 		sections.add(l);
-		add(l);
+		body.add(l);
 	}
 
 	public void addSection(String title) {
+		body.add(section(title));
+	}
+
+	private JLabel section(String title) {
 		JLabel l = new JLabel(title.toUpperCase());
 		l.setFont(Theme.bodyBold(10.5f));
 		l.setForeground(Theme.TEXT_DISABLED);
@@ -71,14 +103,14 @@ public class Sidebar extends JPanel {
 		l.setAlignmentX(Component.LEFT_ALIGNMENT);
 		l.setMaximumSize(new Dimension(Integer.MAX_VALUE, 34));
 		sections.add(l);
-		add(l);
+		return l;
 	}
 
 	public NavButton addItem(Icon icon, String label, Runnable action) {
 		NavButton b = new NavButton(icon, label, action);
 		b.setAlignmentX(Component.LEFT_ALIGNMENT);
 		items.add(b);
-		add(b);
+		body.add(b);
 		return b;
 	}
 
@@ -87,9 +119,7 @@ public class Sidebar extends JPanel {
 		for (NavButton b : items) b.setSelected(b == selected);
 	}
 
-	public void addFiller() {
-		add(Box.createVerticalGlue());
-	}
+	public void addFiller() {}
 
 	public boolean isCompact() {
 		return compact;

@@ -70,9 +70,7 @@ public class EditorShell {
 		sidebar.addSection("Help");
 		sidebar.addItem(Icon.LINK, "Discord server", () -> openWebpage(DISCORD));
 		sidebar.addItem(Icon.TEXTURE, "Tutorial", () -> openWebpage(TUTORIAL));
-		sidebar.addFiller();
-		sidebar.addItem(Icon.EXIT, "Exit editor", this::exit);
-		sidebar.add(Box.createVerticalStrut(10));
+		sidebar.addFooterItem(Icon.EXIT, "Exit editor", this::exit);
 
 		JPanel root = new JPanel(new BorderLayout());
 		sidebarHolder.add(sidebar, "home");
@@ -121,11 +119,12 @@ public class EditorShell {
 		}
 
 		// Drives the legacy window: it was designed around its own game loop
+		// Its screens may do work in update() (the export progress screen moves on from there), also when they are
+		// shown as native forms; only drawing is skipped when the panel is hidden
 		new Timer(1000 / 30, e -> {
-			if (legacyPanel.isShowing()) {
-				legacy.update();
-				legacy.render();
-			}
+			if (!legacy.isOpen() || legacy.getMainComponent() == null) return;
+			legacy.update();
+			if (legacyPanel.isShowing()) legacy.render();
 		}).start();
 	}
 
@@ -278,28 +277,30 @@ public class EditorShell {
 		bar.addItem(Icon.SEARCH, "Search  (Ctrl K)", this::openPalette);
 		bar.addCaption(menu.getFileName());
 		navOverview = bar.addItem(Icon.HOME, "Overview", () -> { navActive = navOverview; legacy.setMainComponent(menu); });
-		bar.addSection("Content");
+		String group = null;
 		for (Workspace.Category c : Workspace.categories(menu)) {
+			if (!c.group().equals(group)) {
+				group = c.group();
+				bar.addSection(group);
+			}
 			NavButton[] self = new NavButton[1];
 			self[0] = bar.addItem(c.icon(), c.label(), () -> { navActive = self[0]; c.open().run(); });
 		}
-		bar.addSection("Project");
-		bar.addItem(Icon.SAVE, "Save", this::saveProject);
-		NavButton export = bar.addItem(Icon.EXPORT, "Export...", null);
+		bar.addFooterSection("Project");
+		bar.addFooterItem(Icon.SAVE, "Save", this::saveProject);
+		NavButton export = bar.addFooterItem(Icon.EXPORT, "Export...", null);
 		export.setAction(() -> { navActive = export; menu.openExport(); });
-		NavButton wiki = bar.addItem(Icon.LINK, "Generate wiki", null);
+		NavButton wiki = bar.addFooterItem(Icon.LINK, "Generate wiki", null);
 		wiki.setAction(() -> {
 			navActive = wiki;
 			String error = menu.generateWiki();
 			if (error != null) status.setMessage(error, Theme.DANGER);
 		});
-		bar.addFiller();
-		bar.addItem(Icon.CHECK, "Save and close", () -> {
+		bar.addFooterItem(Icon.CHECK, "Save and close", () -> {
 			String error = menu.save();
 			if (error == null) menu.close(); else status.setMessage(error, Theme.DANGER);
 		});
-		bar.addItem(Icon.EXIT, "Close without saving", menu::close);
-		bar.add(Box.createVerticalStrut(10));
+		bar.addFooterItem(Icon.EXIT, "Close without saving", menu::close);
 		navActive = navOverview;
 		bar.setCompact(compactSidebar); // after adding the entries, so that they all adapt
 		return bar;

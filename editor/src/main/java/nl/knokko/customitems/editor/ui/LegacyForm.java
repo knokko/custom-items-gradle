@@ -245,7 +245,7 @@ public class LegacyForm extends FormPage {
 	private static boolean hasHeadings(List<List<GuiMenu.SubComponent>> segments) {
 		for (int i = 0; i + 1 < segments.size(); i++) {
 			List<GuiMenu.SubComponent> segment = segments.get(i), next = segments.get(i + 1);
-			if (segment.size() == 1 && isLabel(inner(segment.get(0))) && !next.isEmpty() && !isLabel(inner(next.get(0)))) return true;
+			if (segment.size() == 1 && isLabel(inner(segment.get(0))) && !next.isEmpty() && isButton(inner(next.get(0)))) return true;
 		}
 		return false;
 	}
@@ -262,7 +262,7 @@ public class LegacyForm extends FormPage {
 		for (int i = 0; i < segments.size(); i++) {
 			List<GuiMenu.SubComponent> segment = segments.get(i);
 			boolean heading = segment.size() == 1 && isLabel(inner(segment.get(0))) && i + 1 < segments.size()
-					&& !segments.get(i + 1).isEmpty() && !isLabel(inner(segments.get(i + 1).get(0)));
+					&& !segments.get(i + 1).isEmpty() && isButton(inner(segments.get(i + 1).get(0)));
 			if (heading) {
 				if (buttons.getComponentCount() > 0) body.add(buttons);
 				if (body.getComponentCount() > 0) { titles.add(title); bodies.add(body); }
@@ -303,7 +303,7 @@ public class LegacyForm extends FormPage {
 		}
 		if (buttons.getComponentCount() > 0) body.add(buttons);
 		if (body.getComponentCount() > 0) { titles.add(title); bodies.add(body); }
-		if (!notes.isEmpty()) rows.add(noteArea(String.join(" ", notes)));
+		if (!notes.isEmpty()) rows.add(noteArea(String.join(notes.size() > 3 ? "\n" : " ", notes)));
 		for (int i = 0; i < bodies.size(); i++) rows.add(new Section(titles.get(i), bodies.get(i), !titles.get(i).isEmpty()));
 		rows.revalidate();
 		rows.repaint();
@@ -442,7 +442,7 @@ public class LegacyForm extends FormPage {
 		if (actionCount > 0) actions.add(actionRow);
 
 		if (!notes.isEmpty()) {
-			JTextArea note = new JTextArea(String.join(" ", notes));
+			JTextArea note = new JTextArea(String.join(notes.size() > 3 ? "\n" : " ", notes));
 			note.setEditable(false);
 			note.setFocusable(false);
 			note.setOpaque(false);

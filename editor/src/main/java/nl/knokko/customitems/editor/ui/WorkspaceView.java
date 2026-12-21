@@ -34,8 +34,12 @@ public class WorkspaceView extends JPanel {
 		head.add(actions, BorderLayout.EAST);
 
 		ResponsiveGrid grid = new ResponsiveGrid();
-		grid.add(ResponsiveGrid.heading(label("Content")));
+		String group = null;
 		for (Workspace.Category c : categories) {
+			if (!c.group().equals(group)) {
+				group = c.group();
+				grid.add(ResponsiveGrid.heading(label(group)));
+			}
 			grid.add(Card.withSprite(c.icon(), c.label(), c.summary(), c.open()));
 		}
 

@@ -26,10 +26,10 @@ public final class PixelArt {
 	public static BufferedImage forLabel(String label) {
 		String l = label.toLowerCase(Locale.ROOT);
 		String[][] keys = {
-				{"sword", "sword"}, {"pickaxe", "pickaxe"}, {"axe", "axe"}, {"shovel", "shovel"}, {"hoe", "hoe"},
+				{"drop", "bag"}, {"sword", "sword"}, {"pickaxe", "pickaxe"}, {"axe", "axe"}, {"shovel", "shovel"}, {"hoe", "hoe"},
 				{"bow", "bow"}, {"arrow", "arrow"}, {"projectile", "arrow"}, {"helmet", "helmet"}, {"chestplate", "chestplate"},
 				{"leggings", "leggings"}, {"boots", "boots"}, {"shield", "shield"}, {"wand", "wand"}, {"block", "block"},
-				{"world", "block"}, {"container", "chest"}, {"chest", "chest"}, {"recipe", "book"}, {"pack", "book"},
+				{"world", "block"}, {"container", "chest"}, {"chest", "chest"}, {"recipe", "book"}, {"upgrade", "gem"}, {"ore", "block"}, {"tree", "block"}, {"energy", "gem"}, {"fuel", "bag"}, {"cover", "arrow"}, {"pack", "book"},
 				{"texture", "frame"}, {"sound", "note"}, {"drop", "bag"}, {"item", "gem"}, {"simple", "gem"}, {"gun", "gun"}, {"elytra", "wings"}, {"food", "potion"}, {"potion", "potion"}, {"disc", "disc"},
 				{"shear", "shears"}, {"throwable", "ball"}, {"trident", "trident"}
 		};
