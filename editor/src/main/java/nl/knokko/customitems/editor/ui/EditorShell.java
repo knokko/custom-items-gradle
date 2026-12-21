@@ -59,6 +59,7 @@ public class EditorShell {
 		), "home");
 		content.add(legacyPanel, "legacy");
 
+		sidebar.addItem(Icon.SEARCH, "Search  (Ctrl K)", this::openPalette);
 		sidebar.addSection("Workspace");
 		navHome = sidebar.addItem(Icon.HOME, "Home", this::showHome);
 		navCreate = sidebar.addItem(Icon.PLUS, "New item set", () -> openLegacy(CreateMenu.INSTANCE));
@@ -83,6 +84,19 @@ public class EditorShell {
 				sidebar.setCompact(compactSidebar);
 				if (workspaceSidebar != null) workspaceSidebar.setCompact(compactSidebar);
 			}
+		});
+
+		frame.getLayeredPane().add(palette, JLayeredPane.POPUP_LAYER);
+		frame.getLayeredPane().addComponentListener(new java.awt.event.ComponentAdapter() {
+			@Override public void componentResized(java.awt.event.ComponentEvent e) {
+				palette.setBounds(0, 0, frame.getLayeredPane().getWidth(), frame.getLayeredPane().getHeight());
+			}
+		});
+		JRootPane rootPane = frame.getRootPane();
+		rootPane.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(
+				KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_K, java.awt.event.InputEvent.CTRL_DOWN_MASK), "palette");
+		rootPane.getActionMap().put("palette", new AbstractAction() {
+			@Override public void actionPerformed(java.awt.event.ActionEvent e) { openPalette(); }
 		});
 
 		frame.setTitle("Custom Items Editor " + version);
@@ -197,6 +211,7 @@ public class EditorShell {
 	}
 
 	private JComponent workspaceView;
+	private final CommandPalette palette = new CommandPalette();
 
 	/** Builds the sidebar and the overview for a newly opened project (or refreshes the counts) */
 	private void enterProject(EditMenu menu) {
@@ -215,6 +230,7 @@ public class EditorShell {
 
 	private Sidebar buildWorkspaceSidebar(EditMenu menu) {
 		Sidebar bar = new Sidebar();
+		bar.addItem(Icon.SEARCH, "Search  (Ctrl K)", this::openPalette);
 		bar.addCaption(menu.getFileName());
 		navOverview = bar.addItem(Icon.HOME, "Overview", () -> { navActive = navOverview; legacy.setMainComponent(menu); });
 		bar.addSection("Content");
@@ -242,6 +258,33 @@ public class EditorShell {
 		navActive = navOverview;
 		bar.setCompact(compactSidebar); // after adding the entries, so that they all adapt
 		return bar;
+	}
+
+	public void openPalette() {
+		palette.setBounds(0, 0, frame.getLayeredPane().getWidth(), frame.getLayeredPane().getHeight());
+		java.util.List<CommandPalette.Command> commands = new java.util.ArrayList<>();
+		if (project != null) {
+			for (Workspace.Category c : Workspace.categories(project)) {
+				commands.add(new CommandPalette.Command(c.icon(), c.label(), "Open category", () -> { navActive = null; c.open().run(); }));
+			}
+			commands.add(new CommandPalette.Command(Icon.HOME, "Project overview", "Project", () -> legacy.setMainComponent(project)));
+			commands.add(new CommandPalette.Command(Icon.SAVE, "Save", "Project", this::saveProject));
+			commands.add(new CommandPalette.Command(Icon.EXPORT, "Export...", "Project", project::openExport));
+			commands.add(new CommandPalette.Command(Icon.CHECK, "Save and close", "Project", () -> {
+				String error = project.save();
+				if (error == null) project.close(); else status.setMessage(error, Theme.DANGER);
+			}));
+			commands.add(new CommandPalette.Command(Icon.EXIT, "Close without saving", "Project", project::close));
+		} else {
+			commands.add(new CommandPalette.Command(Icon.HOME, "Home", "Navigate", this::showHome));
+			commands.add(new CommandPalette.Command(Icon.PLUS, "New item set", "Navigate", () -> openLegacy(CreateMenu.INSTANCE)));
+			commands.add(new CommandPalette.Command(Icon.FOLDER, "Edit item set", "Navigate", () -> openLegacy(LoadMenu.INSTANCE)));
+			commands.add(new CommandPalette.Command(Icon.MERGE, "Combine item sets", "Navigate", () -> openLegacy(CombineMenu.getInstance())));
+		}
+		commands.add(new CommandPalette.Command(Icon.LINK, "Discord server", "Help", () -> openWebpage(DISCORD)));
+		commands.add(new CommandPalette.Command(Icon.TEXTURE, "Tutorial", "Help", () -> openWebpage(TUTORIAL)));
+		commands.add(new CommandPalette.Command(Icon.EXIT, "Exit editor", "Application", this::exit));
+		palette.open(commands);
 	}
 
 	private void saveProject() {
