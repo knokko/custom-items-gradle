@@ -6,6 +6,11 @@ plugins {
 allprojects {
 	apply plugin: 'java'
 
+	// Optional: ./gradlew :editor:shadowJar -PeditorJavaRelease=17 builds an Editor that runs on older Java versions
+	if (project.hasProperty('editorJavaRelease') && project.name in ['bit-helper', 'gui', 'shared-code', 'editor']) {
+		tasks.withType(JavaCompile).configureEach { options.release = project.property('editorJavaRelease') as Integer }
+	}
+
 	group = 'nl.knokko.customitems'
 
 	repositories {
