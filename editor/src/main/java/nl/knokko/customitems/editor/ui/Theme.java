@@ -14,30 +14,29 @@ public final class Theme {
 
 	private Theme() {}
 
-	// Surfaces, from the darkest (window background) to the lightest (hovered controls)
-	public static final Color BG = new Color(0x0D0E14);
-	public static final Color SIDEBAR = new Color(0x11131B);
-	public static final Color SURFACE = new Color(0x171A24);
-	public static final Color SURFACE_HOVER = new Color(0x1E2230);
-	public static final Color SURFACE_ACTIVE = new Color(0x262B3D);
-	public static final Color BORDER = new Color(0x2A2F42);
+	// Neutral dark surfaces, from the darkest (sidebar) to the lightest (active controls)
+	public static final Color SIDEBAR = new Color(0x161719);
+	public static final Color BG = new Color(0x1C1D20);
+	public static final Color SURFACE = new Color(0x242529);
+	public static final Color SURFACE_HOVER = new Color(0x2C2E33);
+	public static final Color SURFACE_ACTIVE = new Color(0x34363C);
+	public static final Color BORDER = new Color(0x303238);
 
 	// Text
-	public static final Color TEXT = new Color(0xE6E8F0);
-	public static final Color TEXT_MUTED = new Color(0x8A90A6);
-	public static final Color TEXT_DISABLED = new Color(0x555B70);
+	public static final Color TEXT = new Color(0xE4E6EA);
+	public static final Color TEXT_MUTED = new Color(0x9BA1AB);
+	public static final Color TEXT_DISABLED = new Color(0x5F646D);
 
-	// Accents
-	public static final Color ACCENT = new Color(0x8B5CF6);
-	public static final Color ACCENT_ALT = new Color(0x22D3EE);
-	public static final Color SUCCESS = new Color(0x34D399);
-	public static final Color WARNING = new Color(0xFBBF24);
-	public static final Color DANGER = new Color(0xF87171);
+	// One single accent, plus muted status colors
+	public static final Color ACCENT = new Color(0x3D8BFD);
+	public static final Color SUCCESS = new Color(0x4FB07F);
+	public static final Color WARNING = new Color(0xD6A547);
+	public static final Color DANGER = new Color(0xE0645C);
 
 	// Radii and spacing (in pixels, before HiDPI scaling which Swing applies by itself)
-	public static final int RADIUS_SM = 6;
-	public static final int RADIUS = 10;
-	public static final int RADIUS_LG = 14;
+	public static final int RADIUS_SM = 4;
+	public static final int RADIUS = 6;
+	public static final int RADIUS_LG = 8;
 	public static final int SPACE_XS = 4;
 	public static final int SPACE_SM = 8;
 	public static final int SPACE = 12;
@@ -45,22 +44,23 @@ public final class Theme {
 	public static final int SPACE_XL = 32;
 
 	/** Duration of hover/focus transitions, in milliseconds */
-	public static final int ANIM_MS = 140;
+	public static final int ANIM_MS = 120;
 
-	private static Font pixel, mono, monoBold;
+	private static Font regular, medium, semibold;
 
-	/** Pixel-style font for titles */
+	/** Font for titles and headings */
 	public static Font title(float size) {
-		return pixel.deriveFont(Font.BOLD, size);
+		return semibold.deriveFont(size);
 	}
 
-	/** Monospaced font for body text */
+	/** Font for body text */
 	public static Font body(float size) {
-		return mono.deriveFont(size);
+		return regular.deriveFont(size);
 	}
 
+	/** Font for labels and buttons */
 	public static Font bodyBold(float size) {
-		return monoBold.deriveFont(size);
+		return medium.deriveFont(size);
 	}
 
 	private static Font load(String name) {
@@ -68,20 +68,28 @@ public final class Theme {
 			return Font.createFont(Font.TRUETYPE_FONT, in);
 		} catch (Exception e) {
 			System.err.println("Failed to load font " + name + ": " + e);
-			return new Font(Font.MONOSPACED, Font.PLAIN, 12);
+			return new Font(Font.SANS_SERIF, Font.PLAIN, 12);
 		}
+	}
+
+	private static boolean keyboardMode;
+
+	/** True when the user navigates with the keyboard, so that focus rings are shown (they are noise for mouse users) */
+	public static boolean focusVisible() {
+		return keyboardMode;
 	}
 
 	/** Installs the dark look and feel and the design tokens. Must be called once, before creating any window. */
 	public static void install() {
-		pixel = load("PixelifySans.ttf");
-		mono = load("JetBrainsMono-Regular.ttf");
-		monoBold = load("JetBrainsMono-Bold.ttf");
+		regular = load("Inter-Regular.ttf");
+		medium = load("Inter-Medium.ttf");
+		semibold = load("Inter-SemiBold.ttf");
 
 		UIManager.put("Component.arc", RADIUS_SM);
 		UIManager.put("Button.arc", RADIUS_SM);
+		UIManager.put("Component.borderColor", BORDER);
 		UIManager.put("TextComponent.arc", RADIUS_SM);
-		UIManager.put("CheckBox.arc", 4);
+		UIManager.put("CheckBox.arc", 3);
 		UIManager.put("ScrollBar.thumbArc", 999);
 		UIManager.put("ScrollBar.width", 10);
 		UIManager.put("ScrollBar.thumbInsets", new Insets(2, 2, 2, 2));
@@ -94,8 +102,8 @@ public final class Theme {
 		UIManager.put("Label.foreground", TEXT);
 		UIManager.put("TextField.background", SURFACE);
 		UIManager.put("TextField.foreground", TEXT);
-		UIManager.put("TextField.caretForeground", ACCENT_ALT);
-		UIManager.put("TextField.selectionBackground", ACCENT.darker());
+		UIManager.put("TextField.caretForeground", TEXT);
+		UIManager.put("TextField.selectionBackground", mix(BG, ACCENT, 0.55f));
 		UIManager.put("Button.background", SURFACE);
 		UIManager.put("Button.foreground", TEXT);
 		UIManager.put("List.background", SURFACE);
@@ -105,6 +113,10 @@ public final class Theme {
 		UIManager.put("ToolTip.foreground", TEXT);
 
 		FlatDarkLaf.setup();
+		Toolkit.getDefaultToolkit().addAWTEventListener(e -> {
+			if (e.getID() == java.awt.event.KeyEvent.KEY_PRESSED) keyboardMode = true;
+			else if (e.getID() == java.awt.event.MouseEvent.MOUSE_PRESSED) keyboardMode = false;
+		}, AWTEvent.KEY_EVENT_MASK | AWTEvent.MOUSE_EVENT_MASK);
 	}
 
 	/** Linear interpolation between two colors, t in [0,1] */

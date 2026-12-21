@@ -7,7 +7,7 @@ import java.awt.geom.*;
  * Crisp vector icons drawn with Java2D on a 24x24 grid (no emojis, no bitmaps), so they stay sharp at any scale.
  */
 public enum Icon {
-	ITEM, SWORD, PICKAXE, SHIELD, BLOCK, RECIPE, TEXTURE, SETTINGS, SEARCH, PLUS, FOLDER, EXPORT, CHECK;
+	ITEM, SWORD, PICKAXE, SHIELD, BLOCK, RECIPE, TEXTURE, SETTINGS, SEARCH, PLUS, FOLDER, EXPORT, CHECK, HOME, MERGE, LINK, EXIT;
 
 	public void paint(Graphics2D g, float x, float y, float size, Color color) {
 		Graphics2D g2 = (Graphics2D) g.create();
@@ -93,6 +93,35 @@ public enum Icon {
 				g2.draw(p);
 				Path2D q = new Path2D.Float();
 				q.moveTo(4, 14); q.lineTo(4, 20); q.lineTo(20, 20); q.lineTo(20, 14);
+				g2.draw(q);
+			}
+			case HOME -> {
+				Path2D p = new Path2D.Float();
+				p.moveTo(4, 11); p.lineTo(12, 4); p.lineTo(20, 11);
+				g2.draw(p);
+				Path2D q = new Path2D.Float();
+				q.moveTo(6, 10); q.lineTo(6, 20); q.lineTo(18, 20); q.lineTo(18, 10);
+				g2.draw(q);
+			}
+			case MERGE -> {
+				Path2D p = new Path2D.Float();
+				p.moveTo(5, 5); p.curveTo(5, 12, 12, 10, 12, 15); p.lineTo(12, 20);
+				g2.draw(p);
+				Path2D q = new Path2D.Float();
+				q.moveTo(19, 5); q.curveTo(19, 12, 12, 10, 12, 15);
+				g2.draw(q);
+			}
+			case LINK -> {
+				g2.draw(new RoundRectangle2D.Float(3, 9, 10, 6, 6, 6));
+				g2.draw(new RoundRectangle2D.Float(11, 9, 10, 6, 6, 6));
+			}
+			case EXIT -> {
+				Path2D p = new Path2D.Float();
+				p.moveTo(10, 4); p.lineTo(5, 4); p.lineTo(5, 20); p.lineTo(10, 20);
+				g2.draw(p);
+				g2.draw(new Line2D.Float(10, 12, 20, 12));
+				Path2D q = new Path2D.Float();
+				q.moveTo(16, 8); q.lineTo(20, 12); q.lineTo(16, 16);
 				g2.draw(q);
 			}
 			case CHECK -> {

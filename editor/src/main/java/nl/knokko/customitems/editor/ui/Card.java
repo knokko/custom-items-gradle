@@ -4,19 +4,19 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
 
-/** Clickable tool card: icon, title, description, and a colored accent strip on the left that grows on hover. */
+/** Clickable card: icon, title and description. Flat, with a border that brightens on hover. */
 public class Card extends JComponent {
+
+	public static final int MIN_WIDTH = 250, HEIGHT = 76;
 
 	private final Icon icon;
 	private final String title, description;
-	private final Color accent;
 	private final Hover hover;
 
-	public Card(Icon icon, String title, String description, Color accent, Runnable action) {
+	public Card(Icon icon, String title, String description, Runnable action) {
 		this.icon = icon;
 		this.title = title;
 		this.description = description;
-		this.accent = accent;
 		this.hover = new Hover(this);
 		setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
 		setFocusable(true);
@@ -36,7 +36,7 @@ public class Card extends JComponent {
 
 	@Override
 	public Dimension getPreferredSize() {
-		return new Dimension(280, 96);
+		return new Dimension(MIN_WIDTH, HEIGHT);
 	}
 
 	@Override
@@ -47,36 +47,28 @@ public class Card extends JComponent {
 		int arc = Theme.RADIUS * 2;
 		g2.setColor(Theme.mix(Theme.SURFACE, Theme.SURFACE_HOVER, t));
 		g2.fillRoundRect(0, 0, w, h, arc, arc);
-		g2.setColor(Theme.mix(Theme.BORDER, accent, t * 0.8f));
+		g2.setColor(Theme.mix(Theme.BORDER, Theme.TEXT_DISABLED, t));
 		g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
-		if (isFocusOwner()) {
-			g2.setColor(Theme.alpha(Theme.ACCENT_ALT, 170));
-			g2.drawRoundRect(1, 1, w - 3, h - 3, arc, arc);
+		if (isFocusOwner() && Theme.focusVisible()) {
+			g2.setColor(Theme.ACCENT);
+			g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
 		}
 
-		// accent strip
-		Shape oldClip = g2.getClip();
-		g2.clipRect(0, 0, w, h);
-		g2.setClip(new java.awt.geom.RoundRectangle2D.Float(0, 0, w, h, arc, arc));
-		g2.setColor(accent);
-		g2.fillRect(0, 0, Math.round(4 + 3 * t), h);
-		g2.setClip(oldClip);
-
-		// icon tile
-		int tile = 44, tx = Theme.SPACE_LG, ty = (h - tile) / 2;
-		g2.setColor(Theme.alpha(accent, 40 + Math.round(30 * t)));
+		int tile = 40, tx = Theme.SPACE_LG - 4, ty = (h - tile) / 2;
+		g2.setColor(Theme.mix(Theme.SURFACE_ACTIVE, Theme.SURFACE_ACTIVE.brighter(), t));
 		g2.fillRoundRect(tx, ty, tile, tile, Theme.RADIUS * 2, Theme.RADIUS * 2);
-		icon.paint(g2, tx + (tile - 24) / 2f, ty + (tile - 24) / 2f, 24, accent);
+		icon.paint(g2, tx + (tile - 20) / 2f, ty + (tile - 20) / 2f, 20, Theme.mix(Theme.TEXT_MUTED, Theme.ACCENT, t));
 
 		int textX = tx + tile + Theme.SPACE;
+		int avail = w - textX - Theme.SPACE;
 		g2.setColor(Theme.TEXT);
-		g2.setFont(Theme.title(17f));
+		g2.setFont(Theme.title(14f));
 		FontMetrics fm = g2.getFontMetrics();
-		g2.drawString(title, textX, h / 2 - 4);
+		g2.drawString(ellipsize(title, fm, avail), textX, h / 2 - 3);
 		g2.setColor(Theme.TEXT_MUTED);
-		g2.setFont(Theme.body(11.5f));
+		g2.setFont(Theme.body(12f));
 		fm = g2.getFontMetrics();
-		g2.drawString(ellipsize(description, fm, w - textX - Theme.SPACE), textX, h / 2 + 16);
+		g2.drawString(ellipsize(description, fm, avail), textX, h / 2 + 15);
 		g2.dispose();
 	}
 

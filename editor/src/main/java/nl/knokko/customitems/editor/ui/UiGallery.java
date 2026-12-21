@@ -12,7 +12,7 @@ public class UiGallery {
 		root.setBorder(BorderFactory.createEmptyBorder(24, 28, 24, 28));
 
 		JLabel title = new JLabel("Component gallery");
-		title.setFont(Theme.title(30f));
+		title.setFont(Theme.title(24f));
 		title.setForeground(Theme.TEXT);
 		JLabel sub = new JLabel("Design tokens, icons, buttons, fields and cards of the new Editor UI");
 		sub.setFont(Theme.body(12f));
@@ -43,7 +43,6 @@ public class UiGallery {
 		body.add(section("Fields"));
 		JPanel fields = flow();
 		JTextField search = new JTextField("Search items...", 22);
-		search.putClientProperty("JTextField.leadingIcon", null);
 		fields.add(search);
 		fields.add(new JCheckBox("Unbreakable", true));
 		fields.add(new JComboBox<>(new String[] {"Diamond sword", "Iron pickaxe", "Wooden shield"}));
@@ -55,7 +54,7 @@ public class UiGallery {
 			icons.add(new JComponent() {
 				{ setPreferredSize(new Dimension(34, 34)); }
 				@Override protected void paintComponent(Graphics g) {
-					icon.paint((Graphics2D) g, 5, 5, 24, Theme.ACCENT_ALT);
+					icon.paint((Graphics2D) g, 5, 5, 24, Theme.ACCENT);
 				}
 			});
 		}
@@ -65,12 +64,12 @@ public class UiGallery {
 		JPanel cards = new JPanel(new GridLayout(2, 3, Theme.SPACE, Theme.SPACE));
 		cards.setOpaque(false);
 		cards.setAlignmentX(Component.LEFT_ALIGNMENT);
-		cards.add(new Card(Icon.ITEM, "Items", "Simple items and tools", Theme.ACCENT, null));
-		cards.add(new Card(Icon.SWORD, "Weapons", "Swords, bows, guns", Theme.DANGER, null));
-		cards.add(new Card(Icon.PICKAXE, "Tools", "Pickaxes, axes, hoes", Theme.WARNING, null));
-		cards.add(new Card(Icon.SHIELD, "Armor", "Helmets to boots", Theme.ACCENT_ALT, null));
-		cards.add(new Card(Icon.BLOCK, "Blocks", "Custom blocks and drops", Theme.SUCCESS, null));
-		cards.add(new Card(Icon.RECIPE, "Recipes", "Crafting and furnace", Theme.ACCENT, null));
+		cards.add(new Card(Icon.ITEM, "Items", "Simple items and tools", null));
+		cards.add(new Card(Icon.SWORD, "Weapons", "Swords, bows, guns", null));
+		cards.add(new Card(Icon.PICKAXE, "Tools", "Pickaxes, axes, hoes", null));
+		cards.add(new Card(Icon.SHIELD, "Armor", "Helmets to boots", null));
+		cards.add(new Card(Icon.BLOCK, "Blocks", "Custom blocks and drops", null));
+		cards.add(new Card(Icon.RECIPE, "Recipes", "Crafting and furnace", null));
 		body.add(cards);
 
 		root.add(body, BorderLayout.CENTER);

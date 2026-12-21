@@ -41,7 +41,7 @@ public class KButton extends JButton {
 	private Color base() {
 		return switch (kind) {
 			case PRIMARY -> Theme.ACCENT;
-			case DANGER -> Theme.mix(Theme.SURFACE, Theme.DANGER, 0.25f);
+			case DANGER -> Theme.mix(Theme.SURFACE, Theme.DANGER, 0.22f);
 			case SECONDARY -> Theme.SURFACE;
 			case GHOST -> Theme.alpha(Theme.SURFACE, 0);
 		};
@@ -49,7 +49,7 @@ public class KButton extends JButton {
 
 	private Color hovered() {
 		return switch (kind) {
-			case PRIMARY -> Theme.mix(Theme.ACCENT, Color.WHITE, 0.18f);
+			case PRIMARY -> Theme.mix(Theme.ACCENT, Color.WHITE, 0.14f);
 			case DANGER -> Theme.mix(Theme.SURFACE, Theme.DANGER, 0.45f);
 			case SECONDARY, GHOST -> Theme.SURFACE_ACTIVE;
 		};
@@ -63,14 +63,14 @@ public class KButton extends JButton {
 		if (!isEnabled()) bg = Theme.alpha(bg, 90);
 		int inset = Math.round(hover.press());
 		g2.setColor(bg);
-		g2.fillRoundRect(0, inset, w, h - 2 * inset, Theme.RADIUS_SM * 2, Theme.RADIUS_SM * 2);
+		g2.fillRoundRect(0, inset, w, h - 2 * inset, Theme.RADIUS * 2, Theme.RADIUS * 2);
 		if (kind != Kind.PRIMARY) {
-			g2.setColor(Theme.mix(Theme.BORDER, Theme.ACCENT, hover.hover() * 0.7f));
-			g2.drawRoundRect(0, inset, w - 1, h - 1 - 2 * inset, Theme.RADIUS_SM * 2, Theme.RADIUS_SM * 2);
+			g2.setColor(Theme.mix(Theme.BORDER, Theme.TEXT_DISABLED, hover.hover()));
+			g2.drawRoundRect(0, inset, w - 1, h - 1 - 2 * inset, Theme.RADIUS * 2, Theme.RADIUS * 2);
 		}
-		if (isFocusOwner()) {
-			g2.setColor(Theme.alpha(Theme.ACCENT_ALT, 160));
-			g2.drawRoundRect(1, 1, w - 3, h - 3, Theme.RADIUS_SM * 2, Theme.RADIUS_SM * 2);
+		if (isFocusOwner() && Theme.focusVisible()) {
+			g2.setColor(Theme.ACCENT);
+			g2.drawRoundRect(1, 1, w - 3, h - 3, Theme.RADIUS * 2, Theme.RADIUS * 2);
 		}
 		Color fg = !isEnabled() ? Theme.TEXT_DISABLED : (kind == Kind.PRIMARY ? Color.WHITE : Theme.TEXT);
 		g2.setFont(getFont());

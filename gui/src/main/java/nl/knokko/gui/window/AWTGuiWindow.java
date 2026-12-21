@@ -8,6 +8,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.util.function.Function;
 
 import javax.swing.JFrame;
+import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
 
@@ -36,6 +37,73 @@ public class AWTGuiWindow extends GuiWindow {
 	}
 	
 	private JFrame frame;
+
+	/** When this window is embedded in another Swing UI instead of having its own frame, this is its panel. */
+	private JPanel embeddedPanel;
+
+	private Runnable stopHandler;
+
+	/** The component that this window is rendered in: the embedded panel or the frame */
+	private Component host() {
+		return embeddedPanel != null ? embeddedPanel : frame;
+	}
+
+	private Insets insets() {
+		return embeddedPanel != null ? new Insets(0, 0, 0, 0) : frame.getInsets();
+	}
+
+	public Component getHost() {
+		return host();
+	}
+
+	public Insets getHostInsets() {
+		return insets();
+	}
+
+	private float getMouseX(int x) {
+		Insets insets = insets();
+		return (float) (x - insets.left) / (host().getWidth() - 1 - insets.right - insets.left);
+	}
+
+	private float getMouseY(int y) {
+		Insets insets = insets();
+		return 1 - (float) (y - insets.top) / (host().getHeight() - 1 - insets.top - insets.bottom);
+	}
+
+	/**
+	 * Opens this window inside another Swing UI instead of in a frame of its own. The caller must add the returned
+	 * panel to its own layout and must call update() and render() regularly (for instance from a Swing timer).
+	 * @param stopHandler called when a component of this window calls stopRunning()
+	 */
+	public JPanel openEmbedded(Runnable stopHandler) {
+		this.stopHandler = stopHandler;
+		embeddedPanel = guiRenderer.createPanel();
+		embeddedPanel.setFocusable(true);
+		embeddedPanel.setFocusTraversalKeysEnabled(false);
+		Listener l = new Listener();
+		embeddedPanel.addKeyListener(l);
+		embeddedPanel.addMouseListener(l);
+		embeddedPanel.addMouseWheelListener(l);
+		embeddedPanel.addMouseMotionListener(l);
+		embeddedPanel.addMouseListener(new MouseAdapter() {
+			@Override public void mousePressed(MouseEvent e) { embeddedPanel.requestFocusInWindow(); }
+		});
+		state = createState();
+		setMainComponentState();
+		markChange();
+		return embeddedPanel;
+	}
+
+	/** Gives the component that should replace the current one when the user tries to close the window, or null */
+	public Function<GuiComponent, GuiComponent> getWindowCloseComponent() {
+		return createCloseComponent;
+	}
+
+	@Override
+	public void stopRunning() {
+		super.stopRunning();
+		if (stopHandler != null) stopHandler.run();
+	}
 	
 	private final AWTTextureLoader textureLoader;
 	private final AWTGuiRenderer guiRenderer;
@@ -66,7 +134,7 @@ public class AWTGuiWindow extends GuiWindow {
 	
 	@Override
 	protected void postUpdate(){
-		Point mouse = frame.getMousePosition();
+		Point mouse = host().getMousePosition();
 		if (mouse != null) {
 			if (prevMouseX != mouse.x || prevMouseY != mouse.y) {
 				markChange();
@@ -230,37 +298,37 @@ public class AWTGuiWindow extends GuiWindow {
 	
 	@Override
 	public float getMouseX() {
-		Point mouse = frame.getMousePosition();
+		Point mouse = host().getMousePosition();
 		if(mouse == null)
 			return Float.NaN;
-		Insets insets = frame.getInsets();
-		return (float) (mouse.x - insets.left) / (frame.getWidth() - 1 - insets.right - insets.left);
+		Insets insets = insets();
+		return (float) (mouse.x - insets.left) / (host().getWidth() - 1 - insets.right - insets.left);
 	}
 	
 	@Override
 	public float getMouseY() {
-		Point mouse = frame.getMousePosition();
+		Point mouse = host().getMousePosition();
 		if(mouse == null)
 			return Float.NaN;
-		Insets insets = frame.getInsets();
-		return 1 - (float) (mouse.y - insets.top) / (frame.getHeight() - 1 - insets.top - insets.bottom);
+		Insets insets = insets();
+		return 1 - (float) (mouse.y - insets.top) / (host().getHeight() - 1 - insets.top - insets.bottom);
 	}
 	
 	@Override
 	public float getMouseDX() {
-		Point mouse = frame.getMousePosition();
-		Insets insets = frame.getInsets();
+		Point mouse = host().getMousePosition();
+		Insets insets = insets();
 		if (mouse != null && prevMouseX != -1)
-			return (float) (mouse.x - prevMouseX) / (frame.getWidth() - insets.right - insets.left);
+			return (float) (mouse.x - prevMouseX) / (host().getWidth() - insets.right - insets.left);
 		return 0;
 	}
 	
 	@Override
 	public float getMouseDY() {
-		Point mouse = frame.getMousePosition();
-		Insets insets = frame.getInsets();
+		Point mouse = host().getMousePosition();
+		Insets insets = insets();
 		if (mouse != null && prevMouseY != -1)
-			return (float) -(mouse.y - prevMouseY) / (frame.getHeight() - insets.top - insets.bottom);
+			return (float) -(mouse.y - prevMouseY) / (host().getHeight() - insets.top - insets.bottom);
 		return 0;
 	}
 	
@@ -291,8 +359,8 @@ public class AWTGuiWindow extends GuiWindow {
 		}
 
 		public void mouseReleased(MouseEvent event) {
-			float x = getMouseX(frame, event.getX());
-			float y = getMouseY(frame, event.getY());
+			float x = getMouseX(event.getX());
+			float y = getMouseY(event.getY());
 			int button = AWTMouseConverter.getMouseButton(event.getButton());
 			if (input.isMouseButtonDown(button)) {
 				mainComponent.click(x, y, button);
@@ -364,7 +432,7 @@ public class AWTGuiWindow extends GuiWindow {
 	@Override
 	public int getPosX() {
 		if (isOpen()) {
-			return frame.getX() + frame.getInsets().left;
+			return host().getLocationOnScreen().x + insets().left;
 		} else {
 			return -1;
 		}
@@ -373,8 +441,8 @@ public class AWTGuiWindow extends GuiWindow {
 	@Override
 	public int getWidth() {
 		if (isOpen()) {
-			Insets insets = frame.getInsets();
-			return frame.getWidth() - insets.left - insets.right;
+			Insets insets = insets();
+			return host().getWidth() - insets.left - insets.right;
 		} else {
 			return -1;
 		}
@@ -383,7 +451,7 @@ public class AWTGuiWindow extends GuiWindow {
 	@Override
 	public int getPosY() {
 		if (isOpen()) {
-			return frame.getY() + frame.getInsets().top;
+			return host().getLocationOnScreen().y + insets().top;
 		} else {
 			return -1;
 		}
@@ -392,8 +460,8 @@ public class AWTGuiWindow extends GuiWindow {
 	@Override
 	public int getHeight() {
 		if (isOpen()) {
-			Insets insets = frame.getInsets();
-			return frame.getHeight() - insets.top - insets.bottom;
+			Insets insets = insets();
+			return host().getHeight() - insets.top - insets.bottom;
 		} else {
 			return -1;
 		}
