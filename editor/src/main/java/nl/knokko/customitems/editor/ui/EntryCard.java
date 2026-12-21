@@ -111,7 +111,8 @@ public class EntryCard extends JComponent {
 			int dw = Math.max(1, (int) Math.round(img.getWidth() * scale)), dh = Math.max(1, (int) Math.round(img.getHeight() * scale));
 			g2.drawImage(img, tx + (tile - dw) / 2, ty + (tile - dh) / 2, dw, dh, null);
 		} else {
-			Icon.ITEM.paint(g2, tx + (tile - 20) / 2f, ty + (tile - 20) / 2f, 20, Theme.TEXT_DISABLED);
+			g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+			g2.drawImage(PixelArt.get("gem"), tx + 8, ty + 8, 32, 32, null); // no texture yet: a neutral sprite
 		}
 
 		int textX = tx + tile + Theme.SPACE;

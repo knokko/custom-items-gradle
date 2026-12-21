@@ -10,12 +10,27 @@ public class Card extends JComponent {
 	public static final int MIN_WIDTH = 250, HEIGHT = 76;
 
 	private final Icon icon;
+	private java.awt.image.BufferedImage sprite;
 	private final String title, description;
 	private final Hover hover;
 
 	/** A plain choice card: just a title */
 	public Card(String title, Runnable action) {
 		this(null, title, "", action);
+	}
+
+	/** A card showing a pixel-art sprite, when there is one for the title, and the vector icon otherwise */
+	public static Card withSprite(Icon fallback, String title, String description, Runnable action) {
+		Card card = new Card(fallback, title, description, action);
+		card.sprite = PixelArt.forLabel(title);
+		return card;
+	}
+
+	/** A choice card that shows the sprite of its title, when there is one */
+	public static Card choice(String title, Runnable action) {
+		Card card = new Card(null, title, "", action);
+		card.sprite = PixelArt.forLabel(title);
+		return card;
 	}
 
 	/** A card without icon, with a title and a short description */
@@ -46,7 +61,7 @@ public class Card extends JComponent {
 
 	@Override
 	public Dimension getPreferredSize() {
-		return new Dimension(MIN_WIDTH, icon == null ? 52 : HEIGHT);
+		return new Dimension(MIN_WIDTH, icon == null && sprite == null ? 52 : HEIGHT);
 	}
 
 	@Override
@@ -64,14 +79,20 @@ public class Card extends JComponent {
 			g2.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
 		}
 
-		int tile = icon == null ? 0 : 40, tx = Theme.SPACE_LG - 4, ty = (h - tile) / 2;
-		if (icon != null) {
+		int tile = icon == null && sprite == null ? 0 : 40, tx = Theme.SPACE_LG - 4, ty = (h - tile) / 2;
+		if (sprite != null) {
+			g2.setColor(Theme.mix(Theme.BG, Theme.SURFACE_ACTIVE, 0.4f + 0.6f * t));
+			g2.fillRoundRect(tx, ty, tile, tile, Theme.RADIUS * 2, Theme.RADIUS * 2);
+			g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+			int size = 32 + Math.round(4 * t); // the sprite grows a little on hover
+			g2.drawImage(sprite, tx + (tile - size) / 2, ty + (tile - size) / 2, size, size, null);
+		} else if (icon != null) {
 			g2.setColor(Theme.mix(Theme.SURFACE_ACTIVE, Theme.SURFACE_ACTIVE.brighter(), t));
 			g2.fillRoundRect(tx, ty, tile, tile, Theme.RADIUS * 2, Theme.RADIUS * 2);
 			icon.paint(g2, tx + (tile - 20) / 2f, ty + (tile - 20) / 2f, 20, Theme.mix(Theme.TEXT_MUTED, Theme.ACCENT, t));
 		}
 
-		int textX = icon == null ? tx : tx + tile + Theme.SPACE;
+		int textX = tile == 0 ? tx : tx + tile + Theme.SPACE;
 		int avail = w - textX - Theme.SPACE;
 		g2.setColor(Theme.TEXT);
 		g2.setFont(Theme.title(14f));

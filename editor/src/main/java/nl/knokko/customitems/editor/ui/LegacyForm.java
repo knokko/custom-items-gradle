@@ -226,7 +226,7 @@ public class LegacyForm extends FormPage {
 		if (actionCount > 0) actions.add(actionRow);
 
 		if (!notes.isEmpty()) {
-			JLabel note = new JLabel("<html>" + String.join("<br>", notes) + "</html>");
+			JLabel note = new JLabel(String.join(" ", notes));
 			note.setFont(Theme.body(12f));
 			note.setForeground(Theme.TEXT_MUTED);
 			note.setBorder(BorderFactory.createEmptyBorder(0, 2, 4, 0));
@@ -249,7 +249,7 @@ public class LegacyForm extends FormPage {
 		ResponsiveGrid grid = new ResponsiveGrid();
 		for (GuiMenu.SubComponent sub : subs) {
 			GuiComponent c = inner(sub);
-			grid.add(new Card(textOf(c), () -> c.click(0.5f, 0.5f, MouseCode.BUTTON_LEFT)));
+			grid.add(Card.choice(textOf(c), () -> c.click(0.5f, 0.5f, MouseCode.BUTTON_LEFT)));
 		}
 		rows.add(grid);
 		rows.revalidate();

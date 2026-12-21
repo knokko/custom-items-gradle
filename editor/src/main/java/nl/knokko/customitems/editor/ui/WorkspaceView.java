@@ -36,7 +36,7 @@ public class WorkspaceView extends JPanel {
 		ResponsiveGrid grid = new ResponsiveGrid();
 		grid.add(ResponsiveGrid.heading(label("Content")));
 		for (Workspace.Category c : categories) {
-			grid.add(new Card(c.icon(), c.label(), c.summary(), c.open()));
+			grid.add(Card.withSprite(c.icon(), c.label(), c.summary(), c.open()));
 		}
 
 		JPanel page = new JPanel(new BorderLayout());
