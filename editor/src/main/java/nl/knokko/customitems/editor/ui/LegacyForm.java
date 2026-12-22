@@ -2,6 +2,7 @@ package nl.knokko.customitems.editor.ui;
 
 import nl.knokko.gui.component.GuiComponent;
 import nl.knokko.gui.component.WrapperComponent;
+import nl.knokko.customitems.editor.menu.edit.container.SlotCell;
 import nl.knokko.gui.component.image.CheckboxComponent;
 import nl.knokko.gui.component.menu.GuiMenu;
 import nl.knokko.gui.component.image.ImageButton;
@@ -68,7 +69,7 @@ public class LegacyForm extends FormPage {
 				continue;
 			}
 			if (!(c instanceof DynamicTextComponent || c instanceof TextComponent || c instanceof CheckboxComponent
-					|| c instanceof SimpleImageComponent || isDecoration(c))) {
+					|| c instanceof SimpleImageComponent || c instanceof SlotCell || isDecoration(c))) {
 				System.err.println("LegacyForm cannot show a component of type " + c.getClass().getName());
 				return false;
 			}
@@ -79,7 +80,10 @@ public class LegacyForm extends FormPage {
 	/** "EditItemSimple" becomes "Edit Item Simple" */
 	public static String titleOf(Object screen) {
 		String name = screen.getClass().getSimpleName();
-		return name.isEmpty() ? "Edit" : name.replaceAll("([a-z])([A-Z])", "$1 $2");
+		if (name.isEmpty()) return "Edit";
+		String trimmed = name.replaceAll("(Collection)?Edit(Menu)?$", "").replaceAll("Menu$", "");
+		if (!trimmed.isEmpty()) name = trimmed;
+		return name.replaceAll("([a-z])([A-Z])", "$1 $2");
 	}
 
 	static boolean isButton(GuiComponent c) {
@@ -167,10 +171,72 @@ public class LegacyForm extends FormPage {
 			buildChoiceGrid(direct);
 			return;
 		}
+		// a grid of container slots keeps its shape, below the settings
+		List<JComponent> slotGrids = new ArrayList<>();
+		for (java.util.Iterator<GuiMenu> it = nested.iterator(); it.hasNext(); ) {
+			GuiMenu inside = it.next();
+			if (!SlotGrid.isSlotGrid(inside)) continue;
+			slotGrids.add(new SlotGrid(inside, widgets, syncs));
+			it.remove();
+		}
+		// a grid of buttons (the crafting grid of a recipe) keeps its shape
+		for (java.util.Iterator<GuiMenu> it = nested.iterator(); it.hasNext(); ) {
+			GuiMenu inside = it.next();
+			if (!isButtonGrid(inside)) continue;
+			rows.add(new FormSection("Crafting grid", buttonGrid(inside), true));
+			it.remove();
+		}
 		// menus nested inside this one (settings groups, for instance) are laid out after the direct components
 		List<List<GuiMenu.SubComponent>> segments = segmentsOf(direct);
 		for (GuiMenu inside : nested) collectNested(inside, segments);
 		buildSections(segments);
+		for (JComponent grid : slotGrids) rows.add(grid);
+	}
+
+	static List<GuiMenu.SubComponent> visibleSubs(GuiMenu menu) {
+		List<GuiMenu.SubComponent> subs = new ArrayList<>();
+		for (GuiMenu.SubComponent sub : menu.getComponents()) {
+			if (inner(sub) != null && !isDecoration(inner(sub))) subs.add(sub);
+		}
+		return subs;
+	}
+
+	/** Lines of components that share the same height, from top to bottom */
+	static List<List<GuiMenu.SubComponent>> lineGroups(List<GuiMenu.SubComponent> subs) {
+		List<GuiMenu.SubComponent> sorted = new ArrayList<>(subs);
+		sorted.sort((a, b) -> Float.compare(b.getMinY() + b.getMaxY(), a.getMinY() + a.getMaxY()));
+		List<List<GuiMenu.SubComponent>> lines = new ArrayList<>();
+		float lastCenter = Float.NaN;
+		for (GuiMenu.SubComponent sub : sorted) {
+			float center = (sub.getMinY() + sub.getMaxY()) / 2;
+			if (lines.isEmpty() || Math.abs(center - lastCenter) > 0.05f) lines.add(new ArrayList<>());
+			lastCenter = center;
+			lines.get(lines.size() - 1).add(sub);
+		}
+		lines.forEach(line -> line.sort((a, b) -> Float.compare(a.getMinX(), b.getMinX())));
+		return lines;
+	}
+
+	private static boolean isButtonGrid(GuiMenu menu) {
+		List<GuiMenu.SubComponent> subs = visibleSubs(menu);
+		if (subs.size() < 4 || !subs.stream().allMatch(sub -> isButton(inner(sub)))) return false;
+		List<List<GuiMenu.SubComponent>> lines = lineGroups(subs);
+		return lines.size() >= 2 && lines.stream().allMatch(line -> line.size() == lines.get(0).size());
+	}
+
+	private JPanel buttonGrid(GuiMenu menu) {
+		List<List<GuiMenu.SubComponent>> lines = lineGroups(visibleSubs(menu));
+		int columns = lines.get(0).size();
+		JPanel grid = new JPanel(new GridLayout(lines.size(), columns, Theme.SPACE_SM, Theme.SPACE_SM));
+		grid.setOpaque(false);
+		for (List<GuiMenu.SubComponent> line : lines) {
+			for (GuiMenu.SubComponent sub : line) grid.add(widgets.create(sub));
+		}
+		grid.setPreferredSize(new Dimension(columns * 150, lines.size() * 56));
+		JPanel holder = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+		holder.setOpaque(false);
+		holder.add(grid);
+		return holder;
 	}
 
 	private static void collectNested(GuiMenu menu, List<List<GuiMenu.SubComponent>> out) {
@@ -223,11 +289,18 @@ public class LegacyForm extends FormPage {
 		return segments;
 	}
 
+	/** A short label alone on its line, followed by a button, is the title of a group of controls (a sentence is not) */
+	private static boolean isHeading(List<GuiMenu.SubComponent> segment, List<GuiMenu.SubComponent> next) {
+		if (segment.size() != 1 || !isLabel(inner(segment.get(0))) || next.isEmpty() || !isButton(inner(next.get(0)))) return false;
+		String text = FormWidgets.textOf(inner(segment.get(0))).trim();
+		return text.length() <= 40 && !text.toLowerCase().startsWith("note");
+	}
+
 	/** A label alone on its line, followed by controls, is the title of a group of controls */
 	private static boolean hasHeadings(List<List<GuiMenu.SubComponent>> segments) {
 		for (int i = 0; i + 1 < segments.size(); i++) {
 			List<GuiMenu.SubComponent> segment = segments.get(i), next = segments.get(i + 1);
-			if (segment.size() == 1 && isLabel(inner(segment.get(0))) && !next.isEmpty() && isButton(inner(next.get(0)))) return true;
+			if (isHeading(segment, next)) return true;
 		}
 		return false;
 	}
@@ -243,8 +316,7 @@ public class LegacyForm extends FormPage {
 		List<String> notes = new ArrayList<>();
 		for (int i = 0; i < segments.size(); i++) {
 			List<GuiMenu.SubComponent> segment = segments.get(i);
-			boolean heading = segment.size() == 1 && isLabel(inner(segment.get(0))) && i + 1 < segments.size()
-					&& !segments.get(i + 1).isEmpty() && isButton(inner(segments.get(i + 1).get(0)));
+			boolean heading = i + 1 < segments.size() && isHeading(segment, segments.get(i + 1));
 			if (heading) {
 				if (buttons.getComponentCount() > 0) body.add(buttons);
 				if (body.getComponentCount() > 0) { titles.add(title); bodies.add(body); }
@@ -259,13 +331,13 @@ public class LegacyForm extends FormPage {
 				GuiMenu.SubComponent sub = segment.get(j);
 				GuiComponent c = inner(sub);
 				if (isLabel(c)) {
-					if (pending != null) notes.add(pending);
-					pending = FormWidgets.textOf(c);
+					pending = joinLabels(pending, FormWidgets.textOf(c), notes);
 					continue;
 				}
 				String label = pending;
 				pending = null;
-				if (c instanceof CheckboxComponent box && label == null && j + 1 < segment.size() && isLabel(inner(segment.get(j + 1)))) {
+				if (c instanceof CheckboxComponent && j + 1 < segment.size() && isLabel(inner(segment.get(j + 1)))) {
+					if (label != null) notes.add(label);
 					label = FormWidgets.textOf(inner(segment.get(++j)));
 				}
 				if (c instanceof CheckboxComponent box && label != null) {
@@ -285,10 +357,20 @@ public class LegacyForm extends FormPage {
 		}
 		if (buttons.getComponentCount() > 0) body.add(buttons);
 		if (body.getComponentCount() > 0) { titles.add(title); bodies.add(body); }
-		if (!notes.isEmpty()) rows.add(noteArea(String.join(notes.size() > 3 ? "\n" : " ", notes)));
+		addNotes(notes);
 		for (int i = 0; i < bodies.size(); i++) rows.add(new FormSection(titles.get(i), bodies.get(i), !titles.get(i).isEmpty()));
 		rows.revalidate();
 		rows.repaint();
+	}
+
+	/** Shows the explanatory texts of the old layout as one muted paragraph, without the hints about scrolling */
+	private void addNotes(List<String> notes) {
+		List<String> useful = new ArrayList<>();
+		for (String note : notes) {
+			String t = note.trim();
+			if (t.length() > 2 && !t.equalsIgnoreCase("note:") && !t.toLowerCase().contains("scroll down")) useful.add(t);
+		}
+		if (!useful.isEmpty()) rows.add(noteArea(String.join(useful.size() > 3 ? "\n" : " ", useful)));
 	}
 
 	private JComponent noteArea(String text) {
@@ -302,6 +384,14 @@ public class LegacyForm extends FormPage {
 		note.setForeground(Theme.TEXT_MUTED);
 		note.setBorder(BorderFactory.createEmptyBorder(0, 2, 4, 0));
 		return note;
+	}
+
+	/** Two labels in a row: "Selection icon:" followed by its value reads as one label, otherwise the first one is a note */
+	private static String joinLabels(String previous, String next, List<String> notes) {
+		if (previous == null) return next;
+		if (previous.trim().endsWith(":")) return previous.trim() + " " + next.trim();
+		notes.add(previous);
+		return next;
 	}
 
 	/** The controls that directly follow a control without a label of their own belong to the same setting */
@@ -354,6 +444,7 @@ public class LegacyForm extends FormPage {
 		ResponsiveGrid tiles = new ResponsiveGrid();
 		List<String> notes = new ArrayList<>();
 		int propertyCount = 0, actionCount = 0;
+		boolean hasAdd = false;
 		JPanel actionRow = new JPanel(new WrapLayout(FlowLayout.LEFT, Theme.SPACE_SM, 0));
 		actionRow.setOpaque(false);
 
@@ -384,14 +475,14 @@ public class LegacyForm extends FormPage {
 				GuiMenu.SubComponent sub = segment.get(i);
 				GuiComponent c = inner(sub);
 				if (isLabel(c)) {
-					if (pendingLabel != null) notes.add(pendingLabel);
-					pendingLabel = FormWidgets.textOf(c);
+					pendingLabel = joinLabels(pendingLabel, FormWidgets.textOf(c), notes);
 					continue;
 				}
 				String label = pendingLabel;
 				pendingLabel = null;
 				// in the old layout, the text of a check box is to its right
-				if (c instanceof CheckboxComponent && label == null && i + 1 < segment.size() && isLabel(inner(segment.get(i + 1)))) {
+				if (c instanceof CheckboxComponent && i + 1 < segment.size() && isLabel(inner(segment.get(i + 1)))) {
+					if (label != null) notes.add(label);
 					label = FormWidgets.textOf(inner(segment.get(++i)));
 				}
 				if (label != null && isButton(c) && FormWidgets.textOf(c).endsWith("...") && !FormWidgets.textOf(c).equals("Load texture...")) {
@@ -399,7 +490,14 @@ public class LegacyForm extends FormPage {
 					tiles.add(new Card(title, "Edit...", () -> c.click(0.5f, 0.5f, MouseCode.BUTTON_LEFT)));
 				} else if (label != null && c instanceof CheckboxComponent box) {
 					// a toggle: its full text sits next to the check box
-					toggles.add(widgets.checkBox(box, label.replaceAll(":\\s*$", "")));
+					JPanel toggle = new JPanel(new FlowLayout(FlowLayout.LEFT, Theme.SPACE_SM, 0));
+					toggle.setOpaque(false);
+					toggle.add(widgets.checkBox(box, label.replaceAll(":\\s*$", "")));
+					// the value that goes with the option (like a maximum) stays next to it
+					while (i + 1 < segment.size() && !isLabel(inner(segment.get(i + 1))) && !(inner(segment.get(i + 1)) instanceof CheckboxComponent)) {
+						toggle.add(widgets.create(segment.get(++i)));
+					}
+					toggles.add(toggle);
 					toggleCount++;
 				} else if (label != null) {
 					String key = label.replaceAll(":\\s*$", "").toLowerCase();
@@ -416,27 +514,24 @@ public class LegacyForm extends FormPage {
 					if (guided && (FormHints.ESSENTIAL.contains(key) || typeSpecific)) { basics.add(row); basicsCount++; }
 					else if (c instanceof IntEditField || c instanceof FloatEditField) { numbers.add(row); numberCount++; }
 					else { properties.add(row); propertyCount++; }
+				} else if (c instanceof nl.knokko.customitems.editor.menu.edit.recipe.result.ResultComponent) {
+					properties.add(labeledRow("Result", List.of(sub)));
+					propertyCount++;
 				} else {
 					actionRow.add(widgets.create(sub));
 					actionCount++;
+					String text = FormWidgets.textOf(c).toLowerCase();
+					if (text.startsWith("add") || text.equals("+")) hasAdd = true;
 				}
 			}
 		}
 		if (pendingLabel != null) notes.add(pendingLabel);
 		if (actionCount > 0) actions.add(actionRow);
 
-		if (!notes.isEmpty()) {
-			JTextArea note = new JTextArea(String.join(notes.size() > 3 ? "\n" : " ", notes));
-			note.setEditable(false);
-			note.setFocusable(false);
-			note.setOpaque(false);
-			note.setLineWrap(true);
-			note.setWrapStyleWord(true);
-			note.setFont(Theme.body(12f));
-			note.setForeground(Theme.TEXT_MUTED);
-			note.setBorder(BorderFactory.createEmptyBorder(0, 2, 4, 0));
-			rows.add(note);
+		if (hasAdd && propertyCount + numberCount + toggleCount + tiles.getComponentCount() == 0) {
+			notes.add("Nothing here yet. Use the Add button below to create the first entry.");
 		}
+		addNotes(notes);
 		List<String> names = new ArrayList<>();
 		List<JPanel> bodies = new ArrayList<>();
 		if (propertyCount > 0) { names.add("General (" + propertyCount + ")"); bodies.add(properties); }

@@ -1,11 +1,12 @@
 package nl.knokko.customitems.editor.menu.edit.container.recipe;
 
+import nl.knokko.customitems.editor.menu.edit.container.SlotCell;
 import nl.knokko.gui.color.GuiColor;
 import nl.knokko.gui.color.SimpleGuiColor;
 import nl.knokko.gui.component.AbstractGuiComponent;
 import nl.knokko.gui.render.GuiRenderer;
 
-public class OtherSlotComponent extends AbstractGuiComponent {
+public class OtherSlotComponent extends AbstractGuiComponent implements SlotCell {
 	
 	private static final GuiColor COLOR = new SimpleGuiColor(100, 100, 100);
 
@@ -39,4 +40,16 @@ public class OtherSlotComponent extends AbstractGuiComponent {
 
 	@Override
 	public void keyReleased(int keyCode) {}
+
+	@Override
+	public String cellTitle() { return ""; }
+
+	@Override
+	public String cellDetail() { return ""; }
+
+	@Override
+	public void open() {}
+
+	@Override
+	public boolean isEditable() { return false; }
 }

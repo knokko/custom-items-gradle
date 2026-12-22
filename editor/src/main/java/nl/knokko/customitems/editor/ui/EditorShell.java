@@ -149,6 +149,7 @@ public class EditorShell {
 	}
 
 	private void onLegacyScreen(GuiComponent component) {
+		if (!(component instanceof Picker)) palette.close(); // a chooser never outlives the screen it was opened for
 		if (component instanceof EditMenu menu) {
 			enterProject(menu);
 			content.show("workspace");

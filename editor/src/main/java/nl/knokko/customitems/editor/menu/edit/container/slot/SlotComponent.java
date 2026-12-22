@@ -2,6 +2,7 @@ package nl.knokko.customitems.editor.menu.edit.container.slot;
 
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import nl.knokko.customitems.editor.menu.edit.container.SlotCell;
 import java.util.Collection;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -20,7 +21,7 @@ import nl.knokko.gui.render.GuiRenderer;
 import nl.knokko.gui.texture.GuiTexture;
 import nl.knokko.gui.util.TextBuilder;
 
-public class SlotComponent implements GuiComponent {
+public class SlotComponent implements GuiComponent, SlotCell {
 	
 	private final GuiComponent outerMenu;
 	private final ItemSet set;
@@ -46,8 +47,8 @@ public class SlotComponent implements GuiComponent {
 		this.copySlot = copySlot;
 	}
 	
-	private void setSlot(ContainerSlot newSlot) {
-		this.container.setSlot(this.x, this.y, newSlot);
+	/** The short texts that tell what the given slot does: its kind and its details */
+	public static String[] describe(ContainerSlot newSlot) {
 		String topText;
 		String bottomText;
 		if (newSlot instanceof EnergyIndicatorSlot) {
@@ -106,16 +107,43 @@ public class SlotComponent implements GuiComponent {
 		} else {
 			throw new Error("Unknown custom slot class: " + newSlot.getClass());
 		}
+		return new String[] { topText, bottomText };
 		
+	}
+
+	private void setSlot(ContainerSlot newSlot) {
+		this.container.setSlot(this.x, this.y, newSlot);
+		String[] texts = describe(newSlot);
 		int maxLength = 15;
-		topText = StringLength.fixLength(topText, maxLength);
-		bottomText = StringLength.fixLength(bottomText, maxLength);
+		String topText = StringLength.fixLength(texts[0], maxLength);
+		String bottomText = StringLength.fixLength(texts[1], maxLength);
 
 		BufferedImage topTextImage = TextBuilder.createTexture(topText, EditProps.LABEL);
 		BufferedImage bottomTextImage = TextBuilder.createTexture(bottomText, EditProps.LABEL);
 		topTextTexture = state.getWindow().getTextureLoader().loadTexture(topTextImage);
 		bottomTextTexture = state.getWindow().getTextureLoader().loadTexture(bottomTextImage);
 		state.getWindow().markChange();
+	}
+
+	@Override
+	public String cellTitle() { return describe(container.getSlot(x, y))[0]; }
+
+	@Override
+	public String cellDetail() { return describe(container.getSlot(x, y))[1]; }
+
+	@Override
+	public void open() { click(0.5f, 0.5f, 0); }
+
+	@Override
+	public boolean canCopy() { return true; }
+
+	@Override
+	public void copy() { copySlot.accept(container.getSlot(x, y)); }
+
+	@Override
+	public void paste() {
+		ContainerSlot pasted = getSlotToPaste.get();
+		if (pasted != null) setSlot(pasted);
 	}
 
 	@Override

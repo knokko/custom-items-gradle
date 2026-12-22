@@ -1,5 +1,6 @@
 package nl.knokko.customitems.editor.menu.edit.container.recipe;
 
+import nl.knokko.customitems.editor.menu.edit.container.SlotCell;
 import nl.knokko.customitems.container.ContainerRecipe;
 import nl.knokko.customitems.container.KciContainer;
 import nl.knokko.customitems.editor.menu.edit.EditProps;
@@ -16,7 +17,7 @@ import nl.knokko.gui.render.GuiRenderer;
 import nl.knokko.gui.texture.GuiTexture;
 import nl.knokko.gui.util.TextBuilder;
 
-public class ManualOutputSlotComponent implements GuiComponent {
+public class ManualOutputSlotComponent implements GuiComponent, SlotCell {
 
     private static final GuiColor BASE_COLOR = new SimpleGuiColor(100, 0, 0);
     private static final GuiColor HOVER_COLOR = new SimpleGuiColor(100, 50, 50);
@@ -134,4 +135,16 @@ public class ManualOutputSlotComponent implements GuiComponent {
 
     @Override
     public void keyReleased(int keyCode) {}
+
+    @Override
+    public String cellTitle() { return "manual output"; }
+
+    @Override
+    public String cellDetail() {
+        KciResult result = name.equals(recipe.getManualOutputSlotName()) ? recipe.getManualOutput() : null;
+        return name + (result == null ? ": empty" : ": " + result);
+    }
+
+    @Override
+    public void open() { click(0.5f, 0.5f, MouseCode.BUTTON_LEFT); }
 }

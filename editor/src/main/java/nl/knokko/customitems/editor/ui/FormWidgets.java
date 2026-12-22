@@ -60,7 +60,8 @@ private JComponent createWidget(GuiMenu.SubComponent sub) {
 }
 
 static String textOf(GuiComponent c) {
-	return c instanceof DynamicTextComponent d ? d.getText() : ((TextComponent) c).getText();
+	if (c instanceof DynamicTextComponent d) return d.getText();
+	return c instanceof TextComponent t ? t.getText() : ""; // images and other components have no text
 }
 
 /** A small preview of an image of the old layout; clicking it forwards the click (image buttons) */
