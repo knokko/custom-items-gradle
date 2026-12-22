@@ -33,6 +33,11 @@ How a form is built (`LegacyForm.rebuild`):
 4. Item editors (`FormHints.ESSENTIAL` found) show the essentials first with a live `ItemPreview`; everything else is
    behind "Show advanced settings", organised in tabs (`FormTabs`).
 
+5. Two layouts keep their geometry instead of being flattened: a nested menu of buttons in a grid (the crafting grid
+   of a recipe, `LegacyForm.buttonGrid`) and a nested menu of `SlotCell`s (container slots and recipe slots,
+   `SlotGrid`). A component of a custom kind joins a form by implementing a small interface like `SlotCell`.
+6. Explanatory leftovers of the old layout ("Note:", "You can scroll down for more") are dropped.
+
 To explain another setting in the UI, add an entry to `FormHints.HELP`. To make a screen with a new kind of component
 convertible, handle that component in `FormWidgets.createWidget` and `LegacyForm.supports`.
 

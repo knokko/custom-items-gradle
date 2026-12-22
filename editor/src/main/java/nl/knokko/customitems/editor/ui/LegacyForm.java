@@ -35,10 +35,10 @@ public class LegacyForm extends FormPage {
 
 	private final GuiMenu menu;
 	private final JPanel rows = new FormRows();
-	private int selectedTab;
+	private int selectedTab = Integer.getInteger("kci.formTab", 0); // the property is for screenshots
 	private final List<Runnable> syncs = new ArrayList<>();
 	private final FormWidgets widgets = new FormWidgets(syncs);
-	private List<GuiComponent> shownComponents = List.of();
+	private List<Object> shownComponents = List.of();
 	private final Timer timer = new Timer(120, e -> refresh());
 
 	/** The component of a sub component, without the wrappers that only add behavior around it */
@@ -48,11 +48,24 @@ public class LegacyForm extends FormPage {
 		return c;
 	}
 
-	private static List<GuiComponent> innerComponents(GuiMenu menu) {
-		List<GuiComponent> list = new ArrayList<>();
+	/** True when the component is not shown at the moment: an inactive wrapper or a condition that does not hold */
+	static boolean hidden(GuiMenu.SubComponent sub) {
+		GuiComponent c = sub.getComponent();
+		while (c instanceof WrapperComponent<?> wrapper) {
+			if (!wrapper.isActive()) return true;
+			c = wrapper.getComponent();
+		}
+		return c instanceof ConditionalTextComponent text && !text.isShown()
+				|| c instanceof ConditionalTextButton button && !button.isEnabled();
+	}
+
+	/** The components of the menu with their visibility: when it changes, the form has to be built again */
+	private static List<Object> innerComponents(GuiMenu menu) {
+		List<Object> list = new ArrayList<>();
 		for (GuiMenu.SubComponent sub : menu.getComponents()) {
 			GuiComponent c = inner(sub);
 			list.add(c);
+			list.add(hidden(sub));
 			if (c instanceof GuiMenu nested) list.addAll(innerComponents(nested));
 		}
 		return list;
@@ -161,7 +174,7 @@ public class LegacyForm extends FormPage {
 		shownComponents = innerComponents(menu);
 
 		List<GuiMenu.SubComponent> subs = new ArrayList<>(menu.getComponents());
-		subs.removeIf(sub -> inner(sub) == null || isHeaderButton(inner(sub)) || isDecoration(inner(sub)));
+		subs.removeIf(sub -> inner(sub) == null || hidden(sub) || isHeaderButton(inner(sub)) || isDecoration(inner(sub)));
 		List<GuiMenu.SubComponent> direct = new ArrayList<>();
 		List<GuiMenu> nested = new ArrayList<>();
 		for (GuiMenu.SubComponent sub : subs) {
@@ -196,7 +209,7 @@ public class LegacyForm extends FormPage {
 	static List<GuiMenu.SubComponent> visibleSubs(GuiMenu menu) {
 		List<GuiMenu.SubComponent> subs = new ArrayList<>();
 		for (GuiMenu.SubComponent sub : menu.getComponents()) {
-			if (inner(sub) != null && !isDecoration(inner(sub))) subs.add(sub);
+			if (inner(sub) != null && !hidden(sub) && !isDecoration(inner(sub))) subs.add(sub);
 		}
 		return subs;
 	}
@@ -243,7 +256,7 @@ public class LegacyForm extends FormPage {
 		List<GuiMenu.SubComponent> direct = new ArrayList<>();
 		List<GuiMenu> deeper = new ArrayList<>();
 		for (GuiMenu.SubComponent sub : menu.getComponents()) {
-			if (inner(sub) == null || isDecoration(inner(sub))) continue;
+			if (inner(sub) == null || hidden(sub) || isDecoration(inner(sub))) continue;
 			if (inner(sub) instanceof GuiMenu inside) deeper.add(inside); else direct.add(sub);
 		}
 		out.addAll(segmentsOf(direct));
@@ -257,7 +270,11 @@ public class LegacyForm extends FormPage {
 		float lineMin = 0, lineMax = 0;
 		for (GuiMenu.SubComponent sub : subs) {
 			float center = (sub.getMinY() + sub.getMaxY()) / 2;
-			if (lines.isEmpty() || center > lineMax || center < lineMin) {
+			// a component also belongs to the line when most of its height lies within it (check boxes are small)
+			float overlap = Math.min(sub.getMaxY(), lineMax) - Math.max(sub.getMinY(), lineMin);
+			boolean sameLine = !lines.isEmpty() && (center <= lineMax && center >= lineMin
+					|| overlap >= 0.4f * (sub.getMaxY() - sub.getMinY()));
+			if (!sameLine) {
 				lines.add(new ArrayList<>());
 				lineMin = sub.getMinY();
 				lineMax = sub.getMaxY();
@@ -389,6 +406,7 @@ public class LegacyForm extends FormPage {
 	/** Two labels in a row: "Selection icon:" followed by its value reads as one label, otherwise the first one is a note */
 	private static String joinLabels(String previous, String next, List<String> notes) {
 		if (previous == null) return next;
+		if (previous.trim().equalsIgnoreCase("note:")) return next; // only introduces the text that follows
 		if (previous.trim().endsWith(":")) return previous.trim() + " " + next.trim();
 		notes.add(previous);
 		return next;
@@ -520,6 +538,9 @@ public class LegacyForm extends FormPage {
 				} else {
 					actionRow.add(widgets.create(sub));
 					actionCount++;
+					if (c instanceof CheckboxComponent) {
+						System.err.println("LegacyForm: a check box without text in " + menu.getClass().getName()); // a layout the form does not understand
+					}
 					String text = FormWidgets.textOf(c).toLowerCase();
 					if (text.startsWith("add") || text.equals("+")) hasAdd = true;
 				}
@@ -557,7 +578,7 @@ public class LegacyForm extends FormPage {
 			rows.add(new FormSection("Basics", basics, true));
 			if (!bodies.isEmpty()) {
 				advanced = new FormRows();
-				advanced.setVisible(false);
+				advanced.setVisible(Boolean.getBoolean("kci.showAdvanced")); // the property is for screenshots
 				target = advanced;
 				JPanel panel = advanced;
 				KButton toggle = new KButton("Show advanced settings", KButton.Kind.SECONDARY, null);
