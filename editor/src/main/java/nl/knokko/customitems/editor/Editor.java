@@ -6,10 +6,12 @@ import java.io.InputStream;
 import java.util.Scanner;
 
 import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
 
 import nl.knokko.customitems.editor.SystemTests.SystemTestResult;
 import nl.knokko.customitems.editor.menu.main.MainMenu;
-import nl.knokko.gui.window.AWTGuiWindow;
+import nl.knokko.customitems.editor.ui.EditorShell;
+import nl.knokko.customitems.editor.ui.Theme;
 import nl.knokko.gui.window.GuiWindow;
 
 public class Editor {
@@ -22,17 +24,7 @@ public class Editor {
 
 	public static void main(String[] args) {
 		EditorFileManager.startLogging();
-
-		window = new AWTGuiWindow();
-
-		SystemTestResult systemTestResult = SystemTests.performTests();
-		if (systemTestResult == SystemTestResult.SUCCESS) {
-			System.out.println("All system tests succeeded");
-			window.setMainComponent(MainMenu.INSTANCE);
-		} else {
-			System.err.println("The system tests failed: " + systemTestResult);
-			window.setMainComponent(new SystemTestFailureMenu(systemTestResult, 1));
-		}
+		Theme.install();
 
 		BufferedImage icon = null;
 		String version = "?";
@@ -62,7 +54,22 @@ public class Editor {
 			System.err.println("Failed to find Editor icon and/or version:");
 			io.printStackTrace();
 		}
-		window.open("Custom Items Editor " + version, true, icon);
-		window.run(30);
+
+		final BufferedImage finalIcon = icon;
+		final String finalVersion = version;
+		SwingUtilities.invokeLater(() -> {
+			EditorShell shell = new EditorShell(finalVersion, finalIcon);
+			window = shell.getLegacyWindow();
+
+			SystemTestResult systemTestResult = SystemTests.performTests();
+			if (systemTestResult == SystemTestResult.SUCCESS) {
+				System.out.println("All system tests succeeded");
+				shell.showHome();
+			} else {
+				System.err.println("The system tests failed: " + systemTestResult);
+				shell.openLegacy(new SystemTestFailureMenu(systemTestResult, 1));
+			}
+			shell.show();
+		});
 	}
 }

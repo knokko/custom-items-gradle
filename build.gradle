@@ -6,6 +6,11 @@ plugins {
 allprojects {
 	apply plugin: 'java'
 
+	// Optional: ./gradlew :editor:shadowJar -PeditorJavaRelease=17 builds an Editor that runs on older Java versions
+	if (project.hasProperty('editorJavaRelease') && project.name in ['bit-helper', 'gui', 'shared-code', 'editor']) {
+		tasks.withType(JavaCompile).configureEach { options.release = project.property('editorJavaRelease') as Integer }
+	}
+
 	group = 'nl.knokko.customitems'
 
 	repositories {
@@ -103,6 +108,7 @@ project(':editor') {
 		implementation project(':gui')
 		implementation 'com.github.cliftonlabs:json-simple:4.0.1'
 
+		implementation 'com.formdev:flatlaf:3.8'
 		implementation platform("org.lwjgl:lwjgl-bom:3.3.1")
 		implementation "org.lwjgl:lwjgl"
 		implementation "org.lwjgl:lwjgl-nfd"

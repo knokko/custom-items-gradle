@@ -16,6 +16,11 @@ public class ConditionalTextComponent extends TextComponent {
 		this.condition = condition;
 	}
 
+	/** Whether this text is currently visible */
+	public boolean isShown() {
+		return condition.getAsBoolean();
+	}
+
 	@Override
 	public void update() {
 		super.update();

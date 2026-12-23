@@ -13,6 +13,8 @@ import nl.knokko.gui.component.text.dynamic.DynamicTextComponent;
 import nl.knokko.gui.texture.loader.GuiTextureLoader;
 
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -69,6 +71,62 @@ public abstract class DedicatedCollectionEdit<V extends ModelValues, R extends S
         if(didInit) itemList.refresh();
         super.init();
         errorComponent.setText("");
+    }
+
+    /** One element of the collection, as shown by the native collection view */
+    public record Entry(
+            String label, BufferedImage icon, boolean canEdit, CopyMode copyMode, boolean canDelete,
+            Runnable edit, java.util.function.Supplier<String> copy, Runnable delete
+    ) {}
+
+    /** An extra action of this screen (like "Create item"), as shown by the native collection view */
+    public record Action(String label, Runnable run) {}
+
+    public void goBack() {
+        state.getWindow().setMainComponent(returnMenu);
+    }
+
+    public List<Entry> entries() {
+        List<Entry> entries = new ArrayList<>();
+        for (R modelReference : liveCollection) {
+            V model = modelReference.get();
+            CopyMode copyMode = getCopyMode(modelReference);
+            entries.add(new Entry(
+                    getModelLabel(model), getModelIcon(model), canEditModel(model), copyMode, canDeleteModels(),
+                    () -> state.getWindow().setMainComponent(createEditMenu(modelReference)),
+                    () -> {
+                        if (copyMode == CopyMode.SEPARATE_MENU) {
+                            state.getWindow().setMainComponent(createCopyMenu(modelReference));
+                            return null;
+                        } else if (copyMode == CopyMode.INSTANT) {
+                            String error = attemptCopyModel.apply(model);
+                            if (error == null) state.getWindow().setMainComponent(this);
+                            return error;
+                        } else return null;
+                    },
+                    () -> state.getWindow().setMainComponent(new DeleteConfirmMenu(
+                            DedicatedCollectionEdit.this, getModelLabel(modelReference.get()), () -> {
+                        String error = deleteModel(modelReference);
+                        if (error != null) errorComponent.setText(error);
+                    }))
+            ));
+        }
+        return entries;
+    }
+
+    /** The extra buttons that subclasses added (everything except the standard back button and search widgets) */
+    public List<Action> extraActions() {
+        List<Action> actions = new ArrayList<>();
+        for (GuiComponent child : getChildComponents()) {
+            if (child instanceof DynamicTextButton button && !button.getText().equals("Back")) {
+                actions.add(new Action(button.getText(), button::trigger));
+            }
+        }
+        return actions;
+    }
+
+    public String lastError() {
+        return errorComponent.getText();
     }
 
     protected abstract String getModelLabel(V model);

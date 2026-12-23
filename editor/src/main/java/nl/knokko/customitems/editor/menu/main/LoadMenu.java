@@ -93,6 +93,30 @@ public class LoadMenu extends GuiMenu {
 		return EditProps.BACKGROUND;
 	}
 	
+	/** Loads the given item set file; returns an error message, or null when loading succeeded */
+	public String loadFile(File file) {
+		errorComponent.setText("");
+		loadSave(file, errorComponent, false);
+		String error = errorComponent.getText();
+		return error.isEmpty() ? null : error;
+	}
+
+	public void openBackups() {
+		state.getWindow().setMainComponent(new BackupMenu(this));
+	}
+
+	public void cancel() {
+		state.getWindow().setMainComponent(MainMenu.INSTANCE);
+	}
+
+	/** The saved item set files, newest first */
+	public static File[] listSaves() {
+		File[] files = EditorFileManager.FOLDER.listFiles((dir, name) -> name.endsWith(".cisb"));
+		if (files == null) return new File[0];
+		java.util.Arrays.sort(files, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+		return files;
+	}
+
 	public void refresh() {
 		setList.refresh();
 	}

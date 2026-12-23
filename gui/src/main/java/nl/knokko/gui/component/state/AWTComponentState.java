@@ -15,7 +15,7 @@ public class AWTComponentState implements GuiComponentState {
 	}
 
 	public boolean isMouseOver() {
-		return window.getFrame().getMousePosition() != null;
+		return window.getHost().getMousePosition() != null;
 	}
 
 	public float getMouseX() {

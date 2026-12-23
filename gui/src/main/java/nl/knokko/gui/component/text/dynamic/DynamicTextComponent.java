@@ -13,6 +13,7 @@ import nl.knokko.gui.render.GuiRenderer;
 import nl.knokko.gui.testing.TextShowingComponent;
 import nl.knokko.gui.texture.GuiTexture;
 import nl.knokko.gui.util.CharBuilder;
+import nl.knokko.gui.util.TextBuilder;
 import nl.knokko.gui.util.TextBuilder.Properties;
 
 public class DynamicTextComponent extends AbstractGuiComponent implements TextShowingComponent {
@@ -31,6 +32,10 @@ public class DynamicTextComponent extends AbstractGuiComponent implements TextSh
 		text.setText(newText);
 	}
 	
+	public Properties getProperties() {
+		return text.props;
+	}
+
 	public void setProperties(Properties newProps) {
 		text.props = newProps;
 		text.updateTextures();
@@ -84,6 +89,8 @@ public class DynamicTextComponent extends AbstractGuiComponent implements TextSh
 		private float[] xCoords;
 		private float minTextY;
 		private float maxTextY;
+		/** Width/height ratio that the text has when it is not stretched */
+		private float naturalAspect;
 		
 		protected SingleText(String text, Properties props) {
 			this.text = text;
@@ -113,6 +120,7 @@ public class DynamicTextComponent extends AbstractGuiComponent implements TextSh
 				textures[index] = charBuilder.getTexture(text.charAt(index), props.textColor, props.font);
 				totalWidth += textures[index].getWidth();
 			}
+			naturalAspect = textures.length > 0 && textures[0].getHeight() > 0 ? (float) totalWidth / textures[0].getHeight() : 0;
 			if (totalWidth != 0) {
 				xCoords = new float[textures.length + 1];
 				float x = props.borderX + props.marginX;
@@ -141,8 +149,23 @@ public class DynamicTextComponent extends AbstractGuiComponent implements TextSh
 			renderer.fill(borderColor, 0, 1 - props.borderY, 1, 1);
 			renderer.fill(borderColor, 1 - props.borderX, 0, 1, 1);
 			if (xCoords != null) {
-				for (int index = 0; index < textures.length; index++)
-					renderer.renderTexture(textures[index], xCoords[index], minTextY, xCoords[index + 1], maxTextY);
+				// Never stretch the letters: when the box is wider than the text needs, shrink the text and align it
+				float left = props.borderX + props.marginX;
+				float full = 1 - 2 * left;
+				float scale = 1;
+				int windowWidth = state.getWindow().getWidth(), windowHeight = state.getWindow().getHeight();
+				if (windowWidth > 0 && windowHeight > 0 && naturalAspect > 0) {
+					float boxHeight = state.getHeight() * windowHeight * (maxTextY - minTextY);
+					float boxWidth = state.getWidth() * windowWidth * full;
+					if (boxWidth > 0) scale = Math.min(1f, naturalAspect * boxHeight / boxWidth);
+				}
+				float offset = props.horAlignment == TextBuilder.HorAlignment.LEFT ? 0
+						: props.horAlignment == TextBuilder.HorAlignment.MIDDLE ? (1 - scale) * full / 2 : (1 - scale) * full;
+				for (int index = 0; index < textures.length; index++) {
+					float x0 = left + offset + (xCoords[index] - left) * scale;
+					float x1 = left + offset + (xCoords[index + 1] - left) * scale;
+					renderer.renderTexture(textures[index], x0, minTextY, x1, maxTextY);
+				}
 			}
 		}
 	}

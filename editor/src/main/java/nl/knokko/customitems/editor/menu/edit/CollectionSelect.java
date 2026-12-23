@@ -1,5 +1,7 @@
 package nl.knokko.customitems.editor.menu.edit;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -15,7 +17,7 @@ import nl.knokko.gui.component.text.dynamic.DynamicTextComponent;
 import static nl.knokko.customitems.editor.menu.edit.EditProps.CANCEL_BASE;
 import static nl.knokko.customitems.editor.menu.edit.EditProps.CANCEL_HOVER;
 
-public class CollectionSelect<T> extends GuiMenu {
+public class CollectionSelect<T> extends GuiMenu implements Picker {
 	
 	public static <T> DynamicTextButton createButton(Iterable<T> backingCollection, Consumer<T> onSelect,
 			Predicate<T> filter, Function<T, String> formatter, T current, boolean allowNone) {
@@ -53,6 +55,33 @@ public class CollectionSelect<T> extends GuiMenu {
 		this.returnMenu = returnMenu;
 		this.formatter = formatter;
 		this.allowNone = allowNone;
+	}
+
+	@Override
+	public List<Choice> choices() {
+		List<Choice> choices = new ArrayList<>();
+		for (T item : collection) {
+			if (filter.test(item)) {
+				choices.add(new Choice(formatter.apply(item), Picker.thumbnail(item), () -> {
+					onSelect.accept(item);
+					state.getWindow().setMainComponent(returnMenu);
+				}));
+			}
+		}
+		return choices;
+	}
+
+	@Override
+	public void cancel() {
+		state.getWindow().setMainComponent(returnMenu);
+	}
+
+	@Override
+	public Runnable reset() {
+		return !allowNone ? null : () -> {
+			onSelect.accept(null);
+			state.getWindow().setMainComponent(returnMenu);
+		};
 	}
 
 	@Override

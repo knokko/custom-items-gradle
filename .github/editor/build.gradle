@@ -21,6 +21,9 @@ allprojects {
     test {
         useJUnitPlatform()
     }
+
+    // the editor needs Java 17 (the packaged releases bundle a Java 17 runtime)
+    tasks.withType(JavaCompile).configureEach { options.release = 17 }
 }
 
 project(':shared-code') {
@@ -37,6 +40,7 @@ project(':editor') {
         implementation project(':bit-helper')
         implementation project(':gui')
         implementation 'com.github.cliftonlabs:json-simple:4.0.1'
+        implementation 'com.formdev:flatlaf:3.8'
 
         implementation platform("org.lwjgl:lwjgl-bom:3.3.1")
         implementation "org.lwjgl:lwjgl"

@@ -13,7 +13,7 @@ import nl.knokko.gui.component.text.dynamic.DynamicTextComponent;
 
 import static java.lang.Float.min;
 
-public class EnumSelect<T> extends GuiMenu {
+public class EnumSelect<T> extends GuiMenu implements Picker {
 	
 	public static <T> DynamicTextButton createSelectButton(Class<T> enumClass, Consumer<T> receiver, Predicate<T> filter, T current) {
 		String text = current == null ? "None" : current.toString();
@@ -45,6 +45,27 @@ public class EnumSelect<T> extends GuiMenu {
 		this.receiver = receiver;
 		this.filter = filter;
 		this.returnMenu = returnMenu;
+	}
+
+	@Override
+	public java.util.List<Choice> choices() {
+		T[] all = enumClass.getEnumConstants();
+		java.util.List<Choice> choices = new java.util.ArrayList<>();
+		if (all == null) return choices;
+		for (T option : all) {
+			if (filter.test(option)) {
+				choices.add(new Choice(option.toString(), null, () -> {
+					receiver.accept(option);
+					state.getWindow().setMainComponent(returnMenu);
+				}));
+			}
+		}
+		return choices;
+	}
+
+	@Override
+	public void cancel() {
+		state.getWindow().setMainComponent(returnMenu);
 	}
 
 	@Override

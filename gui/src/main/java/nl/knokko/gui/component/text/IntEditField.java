@@ -45,6 +45,11 @@ public class IntEditField extends TextEditField {
 	 * 
 	 * @return the integer that is written in this edit field
 	 */
+	@Override
+	public boolean hasValidValue() {
+		return getLong().hasValue();
+	}
+
 	public Option.Long getLong() {
 		try {
 			long result = Long.parseLong(getText());

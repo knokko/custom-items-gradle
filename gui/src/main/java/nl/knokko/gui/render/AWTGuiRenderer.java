@@ -1,6 +1,7 @@
 package nl.knokko.gui.render;
 
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Insets;
 import java.util.List;
@@ -77,7 +78,7 @@ public class AWTGuiRenderer extends GuiRenderer {
 	@Override
 	void renderNow(List<RenderCommand> renderCommands) {
 		this.renderCommands = renderCommands;
-		window.getFrame().repaint();
+		window.getHost().repaint();
 	}
 	
 	private class AWTPanel extends JPanel {
@@ -86,9 +87,9 @@ public class AWTGuiRenderer extends GuiRenderer {
 
 		@Override
 		public void paint(Graphics g) {
-			JFrame frame = window.getFrame();
-			Insets insets = frame.getInsets();
-			set(g, 0, 0, frame.getWidth() - 1 - insets.right - insets.left, frame.getHeight() - 1 - insets.bottom - insets.top);
+			Component host = window.getHost();
+			Insets insets = window.getHostInsets();
+			set(g, 0, 0, host.getWidth() - 1 - insets.right - insets.left, host.getHeight() - 1 - insets.bottom - insets.top);
 			if (renderCommands != null) {
 				AWTGuiRenderer.super.renderNow(renderCommands);
 			} else {

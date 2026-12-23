@@ -27,6 +27,11 @@ public class ConditionalTextButton extends TextButton {
 		}
 	}
 	
+	/** Whether the button can currently be used */
+	public boolean isEnabled() {
+		return condition.getAsBoolean();
+	}
+
 	@Override
 	public void click(float x, float y, int button){
 		if(condition.getAsBoolean())
