@@ -305,10 +305,10 @@ public class LegacyForm extends FormPage {
 			// a component also belongs to the line when most of its height lies within it (check boxes are small)
 			float overlap = Math.min(sub.getMaxY(), lineMax) - Math.max(sub.getMinY(), lineMin);
 			float height = sub.getMaxY() - sub.getMinY();
-			// a component sitting exactly on the edge of a line belongs to the next one, and a component taller
-			// than the line cannot be an item inside it
-			boolean sameLine = !lines.isEmpty() && (center < lineMax - 0.005f && center > lineMin + 0.005f
-					|| overlap >= 0.4f * height && height <= lineMax - lineMin);
+			// same line when the smaller of the two lies (almost) within the other: a check box inside the height of
+			// its label, but not a field that only overlaps the row above it
+			boolean sameLine = !lines.isEmpty()
+					&& overlap >= 0.8f * Math.min(height, lineMax - lineMin);
 			if (!sameLine) {
 				lines.add(new ArrayList<>());
 				lineMin = sub.getMinY();
