@@ -32,6 +32,10 @@ public class DynamicTextComponent extends AbstractGuiComponent implements TextSh
 		text.setText(newText);
 	}
 	
+	public Properties getProperties() {
+		return text.props;
+	}
+
 	public void setProperties(Properties newProps) {
 		text.props = newProps;
 		text.updateTextures();

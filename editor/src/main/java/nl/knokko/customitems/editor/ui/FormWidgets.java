@@ -1,5 +1,6 @@
 package nl.knokko.customitems.editor.ui;
 
+import nl.knokko.customitems.editor.menu.edit.recipe.ingredient.QuickActions;
 import nl.knokko.gui.component.GuiComponent;
 import nl.knokko.gui.component.WrapperComponent;
 import nl.knokko.gui.component.image.CheckboxComponent;
@@ -19,6 +20,8 @@ import nl.knokko.gui.mousecode.MouseCode;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.util.List;
 
 /**
@@ -102,6 +105,21 @@ private JComponent label(GuiComponent c) {
 private JComponent button(GuiComponent c) {
 	String text = textOf(c);
 	KButton button = new KButton(friendly(text), iconFor(text), kindOf(text), () -> c.click(0.5f, 0.5f, MouseCode.BUTTON_LEFT));
+	if (c instanceof QuickActions quick) {
+		button.setToolTipText("Right-click for more ways to fill this cell");
+		button.addMouseListener(new MouseAdapter() {
+			@Override public void mouseReleased(MouseEvent e) {
+				if (!SwingUtilities.isRightMouseButton(e) || !button.contains(e.getPoint())) return;
+				JPopupMenu menu = new JPopupMenu();
+				quick.quickActions().forEach((name, action) -> {
+					JMenuItem item = new JMenuItem(name);
+					item.addActionListener(a -> action.run());
+					menu.add(item);
+				});
+				menu.show(button, e.getX(), e.getY());
+			}
+		});
+	}
 	syncs.add(() -> {
 		String current = friendly(textOf(c));
 		if (!button.getText().equals(current)) { button.setText(current); button.revalidate(); }

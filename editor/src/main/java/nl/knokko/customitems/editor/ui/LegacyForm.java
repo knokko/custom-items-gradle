@@ -1,5 +1,6 @@
 package nl.knokko.customitems.editor.ui;
 
+import nl.knokko.customitems.editor.menu.edit.EditProps;
 import nl.knokko.gui.component.GuiComponent;
 import nl.knokko.gui.component.WrapperComponent;
 import nl.knokko.customitems.editor.menu.edit.container.SlotCell;
@@ -39,6 +40,7 @@ public class LegacyForm extends FormPage {
 	private final List<Runnable> syncs = new ArrayList<>();
 	private final FormWidgets widgets = new FormWidgets(syncs);
 	private List<Object> shownComponents = List.of();
+	private final ErrorBanner errorBanner = new ErrorBanner();
 	private final Timer timer = new Timer(120, e -> refresh());
 
 	/** The component of a sub component, without the wrappers that only add behavior around it */
@@ -112,7 +114,23 @@ public class LegacyForm extends FormPage {
 
 	/** Plain colored areas of the old layout (backgrounds, separators): the native form has no use for them */
 	private static boolean isDecoration(GuiComponent c) {
-		return c instanceof SimpleColorComponent || c instanceof ConditionalColorComponent || c instanceof MouseColorComponent;
+		return isErrorLabel(c) || c instanceof SimpleColorComponent || c instanceof ConditionalColorComponent || c instanceof MouseColorComponent;
+	}
+
+	/** The red text of the old layout, empty until something is wrong: it is shown as a banner above the form */
+	private static boolean isErrorLabel(GuiComponent c) {
+		return c instanceof DynamicTextComponent label && label.getProperties() == EditProps.ERROR;
+	}
+
+	private static void collectErrors(GuiMenu menu, List<String> out) {
+		for (GuiMenu.SubComponent sub : menu.getComponents()) {
+			GuiComponent c = inner(sub);
+			if (c instanceof GuiMenu nested) collectErrors(nested, out);
+			else if (isErrorLabel(c) && !hidden(sub)) {
+				String text = FormWidgets.textOf(c).trim();
+				if (!text.isEmpty()) out.add(text);
+			}
+		}
 	}
 
 	private static boolean isLabel(GuiComponent c) {
@@ -146,6 +164,7 @@ public class LegacyForm extends FormPage {
 	public LegacyForm(GuiMenu menu) {
 		super(titleOf(menu), "", headerButtons(menu));
 		this.menu = menu;
+		content().add(errorBanner, BorderLayout.NORTH);
 		content().add(rows, BorderLayout.CENTER);
 		rebuild();
 	}
@@ -164,8 +183,21 @@ public class LegacyForm extends FormPage {
 
 	private void refresh() {
 		if (!isShowing()) return;
+		showErrors();
 		if (!innerComponents(menu).equals(shownComponents)) rebuild();
 		else syncs.forEach(Runnable::run);
+	}
+
+	/** Shows what is wrong (a red text in the old layout), and brings it into view when it appears */
+	private void showErrors() {
+		List<String> errors = new ArrayList<>();
+		collectErrors(menu, errors);
+		String text = String.join("\n", errors);
+		if (text.equals(errorBanner.text())) return;
+		errorBanner.show(text);
+		revalidate();
+		if (!text.isEmpty()) SwingUtilities.invokeLater(() -> errorBanner.scrollRectToVisible(
+				new Rectangle(0, -400, errorBanner.getWidth(), errorBanner.getHeight() + 400)));
 	}
 
 	private void rebuild() {
@@ -272,8 +304,11 @@ public class LegacyForm extends FormPage {
 			float center = (sub.getMinY() + sub.getMaxY()) / 2;
 			// a component also belongs to the line when most of its height lies within it (check boxes are small)
 			float overlap = Math.min(sub.getMaxY(), lineMax) - Math.max(sub.getMinY(), lineMin);
-			boolean sameLine = !lines.isEmpty() && (center <= lineMax && center >= lineMin
-					|| overlap >= 0.4f * (sub.getMaxY() - sub.getMinY()));
+			float height = sub.getMaxY() - sub.getMinY();
+			// a component sitting exactly on the edge of a line belongs to the next one, and a component taller
+			// than the line cannot be an item inside it
+			boolean sameLine = !lines.isEmpty() && (center < lineMax - 0.005f && center > lineMin + 0.005f
+					|| overlap >= 0.4f * height && height <= lineMax - lineMin);
 			if (!sameLine) {
 				lines.add(new ArrayList<>());
 				lineMin = sub.getMinY();
@@ -287,7 +322,8 @@ public class LegacyForm extends FormPage {
 		List<List<List<GuiMenu.SubComponent>>> columns = new ArrayList<>();
 		for (List<GuiMenu.SubComponent> line : lines) {
 			line.sort((a, b) -> Float.compare(a.getMinX(), b.getMinX()));
-			int column = 0;
+			// a line that only holds the right-hand column stays in that column, so it is not mixed with the left one
+			int column = line.get(0).getMinX() >= 0.5f ? 1 : 0;
 			List<GuiMenu.SubComponent> segment = new ArrayList<>();
 			for (int i = 0; i < line.size(); i++) {
 				// a label always stays with the widget that follows it
@@ -380,6 +416,48 @@ public class LegacyForm extends FormPage {
 		rows.repaint();
 	}
 
+	/**
+	 * Buttons that each have a one-line description right below them (a screen that asks to pick one way of doing
+	 * something) become a list of choices, each button next to its description. The other segments are returned.
+	 */
+	private List<List<GuiMenu.SubComponent>> withChoiceList(List<List<GuiMenu.SubComponent>> segments) {
+		List<List<GuiMenu.SubComponent>> rest = new ArrayList<>(segments);
+		List<GuiMenu.SubComponent[]> pairs = new ArrayList<>();
+		for (int i = 0; i + 1 < segments.size(); i++) {
+			List<GuiMenu.SubComponent> a = segments.get(i), b = segments.get(i + 1);
+			if (a.size() != 1 || b.size() != 1 || !isButton(inner(a.get(0))) || !isLabel(inner(b.get(0)))) continue;
+			float gap = a.get(0).getMinY() - b.get(0).getMaxY();
+			if (gap > 0.04f || b.get(0).getMinX() < a.get(0).getMinX() - 0.01f) continue;
+			pairs.add(new GuiMenu.SubComponent[] { a.get(0), b.get(0) });
+			rest.remove(a);
+			rest.remove(b);
+			i++;
+		}
+		if (pairs.size() < 2) return segments;
+		JPanel list = new JPanel(new GridBagLayout());
+		list.setOpaque(false);
+		GridBagConstraints c = new GridBagConstraints();
+		c.gridy = 0;
+		c.insets = new Insets(Theme.SPACE_SM, 0, Theme.SPACE_SM, Theme.SPACE_LG);
+		c.anchor = GridBagConstraints.WEST;
+		for (GuiMenu.SubComponent[] pair : pairs) {
+			c.gridx = 0;
+			c.fill = GridBagConstraints.HORIZONTAL;
+			c.weightx = 0;
+			list.add(widgets.create(pair[0]), c);
+			c.gridx = 1;
+			c.fill = GridBagConstraints.NONE;
+			c.weightx = 1;
+			JLabel description = new JLabel(FormWidgets.textOf(inner(pair[1])));
+			description.setFont(Theme.body(12f));
+			description.setForeground(Theme.TEXT_MUTED);
+			list.add(description, c);
+			c.gridy++;
+		}
+		rows.add(new FormSection("Choose one", list, true));
+		return rest;
+	}
+
 	/** Shows the explanatory texts of the old layout as one muted paragraph, without the hints about scrolling */
 	private void addNotes(List<String> notes) {
 		List<String> useful = new ArrayList<>();
@@ -450,7 +528,8 @@ public class LegacyForm extends FormPage {
 	}
 
 	/** Groups the controls in sections: properties (label + control), tiles for sub screens, and plain actions */
-	private void buildSections(List<List<GuiMenu.SubComponent>> segments) {
+	private void buildSections(List<List<GuiMenu.SubComponent>> allSegments) {
+		List<List<GuiMenu.SubComponent>> segments = withChoiceList(allSegments);
 		if (hasHeadings(segments)) {
 			buildGrouped(segments);
 			return;
